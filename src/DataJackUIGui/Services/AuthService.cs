@@ -42,7 +42,7 @@ public class AuthService
     public bool IsAppAllowed(long appid) => IsOwner || CurrentEntitlement.IsAppAllowed(appid);
 
     /// <summary>True when a real (Discord) account is signed in. Guests have no session.</summary>
-    public bool IsSignedIn => _refreshToken is not null;
+    public bool IsSignedIn => !string.IsNullOrEmpty(_refreshToken) || !string.IsNullOrEmpty(_accessToken);
 
     /// <summary>True when browsing as a guest (no account signed in).</summary>
     public bool IsGuest => !IsSignedIn;
@@ -63,7 +63,7 @@ public class AuthService
     public async Task<bool> InitializeAsync()
     {
         StoredAuth? stored = LoadStored();
-        if (stored is null || string.IsNullOrEmpty(stored.RefreshToken)) return false;
+        if (stored is null || (string.IsNullOrEmpty(stored.RefreshToken) && string.IsNullOrEmpty(stored.AccessToken))) return false;
 
         _accessToken = stored.AccessToken;
         _refreshToken = stored.RefreshToken;
@@ -1132,7 +1132,9 @@ public class AuthService
         <body><div class="card">
           <h1>{{(ok ? "Signed in!" : "Sign-in failed")}}</h1>
           <p>{{(ok ? "You can close this tab and return to DataJackUI." : WebUtility.HtmlEncode(error ?? "Please try again from the app."))}}</p>
-        </div></body></html>
+        </div>
+        <script>try { history.replaceState(null, '', window.location.pathname); } catch {}</script>
+        </body></html>
         """;
 }
 
