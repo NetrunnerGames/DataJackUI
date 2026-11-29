@@ -27,12 +27,19 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Cache Inno Setup 7
+        id: cache-inno7
+        uses: actions/cache@v4
+        with:
+          path: C:\Program Files (x86)\Inno Setup 7
+          key: innosetup-7
+
       - name: Install Inno Setup 7
         shell: pwsh
         run: |
-          $is7Exe = Join-Path $env:RUNNER_TEMP "innosetup7.exe"
-          Invoke-WebRequest -Uri "https://jrsoftware.org/download.php/is.exe" -OutFile $is7Exe -UseBasicParsing
-          Start-Process -FilePath $is7Exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ALLUSERS" -Wait
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 7\ISCC.exe")) {
+            winget install --id JRSoftware.InnoSetup.7 -e -s winget --silent --accept-source-agreements --accept-package-agreements
+          }
           $candidates = @(
             "C:\Program Files (x86)\Inno Setup 7\ISCC.exe",
             "C:\Program Files\Inno Setup 7\ISCC.exe"
