@@ -31,20 +31,29 @@ jobs:
         id: cache-inno7
         uses: actions/cache@v4
         with:
-          path: C:\Program Files (x86)\Inno Setup 7
-          key: innosetup-7
+          path: |
+            C:\Program Files\Inno Setup 7
+            C:\Program Files (x86)\Inno Setup 7
+            ~/AppData/Local/Programs/Inno Setup 7
+          key: innosetup-7.1.1
 
       - name: Install Inno Setup 7
         shell: pwsh
         run: |
-          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 7\ISCC.exe")) {
-            winget install --id JRSoftware.InnoSetup.7 -e -s winget --silent --accept-source-agreements --accept-package-agreements
-          }
           $candidates = @(
+            "C:\Program Files\Inno Setup 7\ISCC.exe",
             "C:\Program Files (x86)\Inno Setup 7\ISCC.exe",
-            "C:\Program Files\Inno Setup 7\ISCC.exe"
+            "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
           )
           $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            winget install --id JRSoftware.InnoSetup.7 -e -s winget --silent --accept-source-agreements --accept-package-agreements
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) {
+            $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
           if (-not $iscc) {
             throw "Inno Setup 7 ISCC.exe not found after installation."
           }
