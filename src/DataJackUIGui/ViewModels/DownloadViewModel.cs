@@ -535,21 +535,21 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
         }
     }
 
-    private async Task<bool> CheckIsDenuvoAsync(long appId)
+    private Task<bool> CheckIsDenuvoAsync(long appId)
     {
         // 0. If Denuvo was verified removed (e.g. from PCGamingWiki removal list), override stale notices
-        if (_denuvo.IsDenuvoRemoved(appId)) return false;
+        if (_denuvo.IsDenuvoRemoved(appId)) return Task.FromResult(false);
 
         // 1. Check in-memory Denuvo database (284 active IDs + synced curator IDs)
-        if (_denuvo.IsDenuvo(appId)) return true;
+        if (_denuvo.IsDenuvo(appId)) return Task.FromResult(true);
 
         // 2. Check currently viewed game details (drm_notice directly from Steam store API)
-        if (Details?.AppId == appId && Details.HasDenuvo) return true;
+        if (Details?.AppId == appId && Details.HasDenuvo) return Task.FromResult(true);
 
         // 3. Check cached Steam appdetails JSON on disk
-        if (_appInfo.CheckHasDenuvoFromDisk(appId)) return true;
+        if (_appInfo.CheckHasDenuvoFromDisk(appId)) return Task.FromResult(true);
 
-        return false;
+        return Task.FromResult(false);
     }
 
     public DownloadViewModel(DataJackUIApiClient api, SettingsService settings,

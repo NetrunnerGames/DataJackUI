@@ -434,9 +434,8 @@ public class AuthService
             $"redirect_uri={Uri.EscapeDataString(redirectUri)}&" +
             "response_type=code&" +
             "scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.profile%20openid&" +
-            "access_type=offline&prompt=consent&" +
             $"code_challenge={challenge}&code_challenge_method=S256&" +
-            "access_type=offline&prompt=select_account";
+            "access_type=offline&prompt=consent";
 
         SteamService.OpenUrl(authUrl);
 

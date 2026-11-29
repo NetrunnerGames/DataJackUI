@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="DataJackUIGui.Views.FaqView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -31,120 +31,132 @@
                 Text="Knowledge base, setup walkthroughs, and troubleshooting guides." />
         </StackPanel>
 
-        <!--  Main Content Area  -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding Items}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:FaqItem}">
-                        <Border
-                            Margin="0,0,0,12"
-                            Padding="18"
-                            Background="#0DFFFFFF"
-                            BorderBrush="#1FFFFFFF"
-                            BorderThickness="1"
-                            CornerRadius="10">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock
-                                        Grid.Column="0"
-                                        FontSize="14.5"
-                                        FontWeight="SemiBold"
-                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                        Text="{Binding Question}"
-                                        TextWrapping="Wrap" />
-                                    <Border
-                                        Grid.Column="1"
-                                        Margin="10,0,0,0"
-                                        Padding="8,2.5"
-                                        VerticalAlignment="Top"
-                                        Background="#14FFFFFF"
-                                        BorderBrush="#20FFFFFF"
-                                        BorderThickness="1"
-                                        CornerRadius="4">
-                                        <TextBlock
-                                            FontSize="11"
-                                            Foreground="#22d3ee"
-                                            Text="{Binding Category}" />
-                                    </Border>
-                                </Grid>
-                                <TextBlock
-                                    FontSize="13"
-                                    Foreground="#9ca3af"
-                                    LineHeight="20"
-                                    Text="{Binding Answer}"
-                                    TextWrapping="Wrap" />
-                                <StackPanel Margin="0,12,0,0" Visibility="{Binding VideoUrl, Converter={StaticResource NullToCollapsed}}">
-                                    <Border
-                                        Background="#000000"
-                                        BorderBrush="#1FFFFFFF"
-                                        BorderThickness="1"
-                                        CornerRadius="8">
-                                        <MediaElement
-                                            x:Name="FaqVideoPlayer"
-                                            Height="360"
-                                            LoadedBehavior="Manual"
-                                            MediaOpened="FaqVideoPlayer_MediaOpened"
-                                            Stretch="Uniform"
-                                            UnloadedBehavior="Stop" />
-                                    </Border>
-                                    <Grid Margin="0,8,0,0">
+        <!--  Main Content Area with Blurred Skeleton Items & Coming Soon Overlay  -->
+        <Grid Grid.Row="1">
+            <!--  Blurred Placeholder / Skeleton FAQs (matching native App Card styling)  -->
+            <ScrollViewer
+                IsHitTestVisible="False"
+                Opacity="0.32"
+                VerticalScrollBarVisibility="Hidden">
+                <ScrollViewer.Effect>
+                    <BlurEffect Radius="14" RenderingBias="Performance" />
+                </ScrollViewer.Effect>
+                <ItemsControl ItemsSource="{Binding PlaceholderItems}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:FaqPlaceholderItem}">
+                            <Border
+                                Margin="0,0,0,12"
+                                Padding="18"
+                                Background="#0DFFFFFF"
+                                BorderBrush="#1FFFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Slider
-                                            x:Name="FaqVideoSeekSlider"
-                                            Grid.Column="0"
-                                            VerticalAlignment="Center"
-                                            Minimum="0"
-                                            PreviewMouseLeftButtonDown="SeekSlider_PreviewMouseDown"
-                                            PreviewMouseLeftButtonUp="SeekSlider_PreviewMouseUp"
-                                            Tag="{Binding ElementName=FaqVideoPlayer}" />
                                         <TextBlock
-                                            x:Name="FaqVideoTimeText"
+                                            Grid.Column="0"
+                                            FontSize="14.5"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                            Text="{Binding Question}" />
+                                        <Border
                                             Grid.Column="1"
                                             Margin="10,0,0,0"
-                                            VerticalAlignment="Center"
-                                            FontFamily="Consolas"
-                                            FontSize="11.5"
-                                            Foreground="#9ca3af"
-                                            Text="00:00 / 00:00" />
+                                            Padding="8,2.5"
+                                            Background="#14FFFFFF"
+                                            BorderBrush="#20FFFFFF"
+                                            BorderThickness="1"
+                                            CornerRadius="4">
+                                            <TextBlock
+                                                FontSize="11"
+                                                Foreground="#9ca3af"
+                                                Text="{Binding Category}" />
+                                        </Border>
                                     </Grid>
-                                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
-                                        <ui:Button
-                                            Padding="12,5"
-                                            Appearance="Primary"
-                                            Click="PlayVideo_Click"
-                                            Content="Play"
-                                            Icon="{ui:SymbolIcon Play24}"
-                                            Tag="{Binding ElementName=FaqVideoPlayer}" />
-                                        <ui:Button
-                                            Margin="8,0,0,0"
-                                            Padding="12,5"
-                                            Appearance="Secondary"
-                                            Click="PauseVideo_Click"
-                                            Content="Pause"
-                                            Icon="{ui:SymbolIcon Pause24}"
-                                            Tag="{Binding ElementName=FaqVideoPlayer}" />
-                                        <ui:Button
-                                            Margin="8,0,0,0"
-                                            Padding="12,5"
-                                            Appearance="Secondary"
-                                            Click="RestartVideo_Click"
-                                            Content="Restart"
-                                            Icon="{ui:SymbolIcon ArrowCounterclockwise24}"
-                                            Tag="{Binding ElementName=FaqVideoPlayer}" />
-                                    </StackPanel>
+                                    <TextBlock
+                                        FontSize="12.5"
+                                        Foreground="#6b7280"
+                                        LineHeight="19"
+                                        Text="{Binding Answer}"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!--  "Coming Soon" Floating Card (crisp, pixel-sharp, non-blurred fluent card)  -->
+            <Border
+                MaxWidth="520"
+                Padding="32,28"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="#1e1e24"
+                BorderBrush="#38FFFFFF"
+                BorderThickness="1"
+                CornerRadius="14"
+                SnapsToDevicePixels="True"
+                UseLayoutRounding="True">
+                <Border.Effect>
+                    <DropShadowEffect
+                        BlurRadius="32"
+                        Direction="270"
+                        Opacity="0.75"
+                        ShadowDepth="8"
+                        Color="#000000" />
+                </Border.Effect>
+                <StackPanel HorizontalAlignment="Center">
+                    <Border
+                        Width="52"
+                        Height="52"
+                        Margin="0,0,0,16"
+                        HorizontalAlignment="Center"
+                        Background="#0DFFFFFF"
+                        BorderBrush="#28FFFFFF"
+                        BorderThickness="1"
+                        CornerRadius="26">
+                        <ui:SymbolIcon
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontSize="24"
+                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                            Symbol="Clock24" />
+                    </Border>
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        FontSize="20"
+                        FontWeight="Bold"
+                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                        Text="Coming Soon" />
+                    <TextBlock
+                        Margin="0,8,0,0"
+                        HorizontalAlignment="Center"
+                        FontSize="13"
+                        Foreground="#9ca3af"
+                        Text="This section hasn't been fully built yet, we will notify you once it's built fully"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                    <Border
+                        Margin="0,18,0,0"
+                        Padding="12,4"
+                        HorizontalAlignment="Center"
+                        Background="#14FFFFFF"
+                        BorderBrush="#24FFFFFF"
+                        BorderThickness="1"
+                        CornerRadius="6">
+                        <TextBlock
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                            Text="UNDER PREPARATION" />
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>
