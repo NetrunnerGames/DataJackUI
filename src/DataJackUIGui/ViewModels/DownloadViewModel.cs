@@ -488,15 +488,6 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
                 return;
             }
 
-            PaymentSuccessMessage = "✓ Payment verified! Syncing entitlements...";
-            await _auth.RefreshEntitlementsAsync();
-            if (!_auth.IsAppAllowed(PaymentAppId))
-            {
-                PaymentSuccessMessage = null;
-                PaymentError = $"Payment verified, but App ID {PaymentAppId} was not added to your account's allowed list yet. Please try again or contact support.";
-                return;
-            }
-
             PaymentSuccessMessage = "✓ Payment verified! Unlocking download...";
             await Task.Delay(650);
 
