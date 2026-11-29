@@ -298,6 +298,7 @@
                         Width="248"
                         Height="208"
                         Margin="0,0,12,12"
+                        VerticalAlignment="Top"
                         Background="#0DFFFFFF"
                         BorderBrush="#14FFFFFF"
                         BorderThickness="1"
@@ -477,7 +478,7 @@
                                 </Grid>
                             </Border>
                             <!--  Info  -->
-                            <StackPanel Margin="12,8,12,10">
+                            <StackPanel Margin="12,10,12,10">
                                 <TextBlock
                                     MaxHeight="34"
                                     FontSize="13.5"
@@ -486,7 +487,7 @@
                                     TextTrimming="CharacterEllipsis"
                                     TextWrapping="Wrap" />
                                 <TextBlock
-                                    Margin="0,2,0,0"
+                                    Margin="0,5,0,0"
                                     FontSize="11.5"
                                     Foreground="#6b7280"
                                     Text="{Binding AppId, StringFormat={x:Static res:Strings.Common_AppId}}" />
@@ -498,8 +499,8 @@
                                     TextTrimming="CharacterEllipsis"
                                     Visibility="{Binding IsCloudOnly, Converter={StaticResource InverseBoolToVis}}" />
                                 <ui:Button
-                                    Margin="0,4,0,2"
-                                    Padding="10,4"
+                                    Margin="0,8,0,0"
+                                    Padding="10,5"
                                     HorizontalAlignment="Stretch"
                                     Appearance="Primary"
                                     Command="{Binding DataContext.InstallCloudGameCommand, ElementName=Root}"

@@ -106,8 +106,11 @@ if ($HighlightsText) { Add-FormField $content "highlights" $HighlightsText }
 if ($ChannelId) { Add-FormField $content "channel_id" $ChannelId }
 if ($WebhookUrl) { Add-FormField $content "webhook_url" $WebhookUrl }
 
+if (-not $BotSecret) {
+    $BotSecret = $env:BOT_SECRET
+}
 if ($BotSecret) {
-    $client.DefaultRequestHeaders.Add("X-Bot-Secret", $BotSecret)
+    $client.DefaultRequestHeaders.Add("X-Bot-Secret", $BotSecret.Trim())
 }
 
 $fileBytes = [System.IO.File]::ReadAllBytes($RootZip)
