@@ -73,7 +73,7 @@ public class AuthService
         UserId = stored.UserId;
         AvatarUrl = stored.AvatarUrl;
         Email = null;
-        DiscordId = stored.DiscordId ?? (stored.UserId != null && stored.UserId.Length > 10 && stored.UserId.All(char.IsDigit) ? stored.UserId : null);
+        DiscordId = stored.DiscordId;
 
         // Immediately sync UI with restored cached credentials
         NotifyAuthStateChanged();
@@ -85,6 +85,8 @@ public class AuthService
             {
                 bool inServer = await VerifyServerMembershipAsync();
                 if (!inServer) return false;
+                if (string.IsNullOrEmpty(DiscordId))
+                    await RefreshEntitlementsAsync();
             }
             catch
             {
@@ -92,6 +94,12 @@ public class AuthService
             }
             NotifyAuthStateChanged();
             return true;
+        }
+        if (string.IsNullOrEmpty(_refreshToken))
+        {
+            ClearSession();
+            NotifyAuthStateChanged();
+            return false;
         }
         try
         {
@@ -164,17 +172,17 @@ public class AuthService
         if (!IsSignedIn || string.IsNullOrEmpty(_accessToken))
             return false;
 
-        // If signed in with Google, there is no Discord guild requirement
-        if (string.IsNullOrEmpty(DiscordId))
-            return true;
+        bool isGoogle = string.IsNullOrEmpty(DiscordId);
 
         try
         {
+            var verifyPayload = isGoogle
+                ? JsonSerializer.Serialize(new { access_token = _accessToken, user_id = UserId, provider = "google" })
+                : JsonSerializer.Serialize(new { access_token = _accessToken, discord_id = DiscordId, provider = "discord" });
+
             var verifyReq = new HttpRequestMessage(HttpMethod.Post, $"{AppConfig.DiscordAuthWorkerUrl.Replace("/api/login", "")}/api/verify")
             {
-                Content = new StringContent(
-                    JsonSerializer.Serialize(new { access_token = _accessToken, discord_id = DiscordId }),
-                    Encoding.UTF8, "application/json")
+                Content = new StringContent(verifyPayload, Encoding.UTF8, "application/json")
             };
 
             var res = await _http.SendAsync(verifyReq, ct);
@@ -195,7 +203,7 @@ public class AuthService
                 return false;
             }
 
-            if (root.TryGetProperty("user_id", out var userIdProp))
+            if (!isGoogle && root.TryGetProperty("user_id", out var userIdProp))
             {
                 DiscordId = userIdProp.ValueKind == JsonValueKind.String ? userIdProp.GetString() : userIdProp.ToString();
             }
@@ -748,9 +756,10 @@ public class AuthService
     /// <summary>Returns a valid access token, refreshing first when close to expiry. Throws for guests.</summary>
     public async Task<string> GetValidAccessTokenAsync()
     {
-        if (_refreshToken is null) throw new AuthException(Resources.Strings.Auth_Err_NotSignedIn);
+        if (string.IsNullOrEmpty(_refreshToken) && string.IsNullOrEmpty(_accessToken))
+            throw new AuthException(Resources.Strings.Auth_Err_NotSignedIn);
 
-        if (_expiresAt <= DateTimeOffset.UtcNow.AddMinutes(2))
+        if (_expiresAt <= DateTimeOffset.UtcNow.AddMinutes(2) && !string.IsNullOrEmpty(_refreshToken))
         {
             await _refreshLock.WaitAsync();
             try
