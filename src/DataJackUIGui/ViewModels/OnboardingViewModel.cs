@@ -104,6 +104,21 @@ public partial class OnboardingViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task SignInWithDiscordBrowser()
+    {
+        _signInCts?.Cancel();
+        _signInCts?.Dispose();
+        _signInCts = new CancellationTokenSource();
+        IsSigningIn = true;
+        StatusLine = null;
+        WaitingMessage = "Waiting for Discord in browser...";
+        try { await _auth.SignInWithDiscordBrowserAsync(_signInCts.Token); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { StatusLine = ex.Message; }
+        finally { IsSigningIn = false; }
+    }
+
+    [RelayCommand]
     private async Task SignInWithGoogle()
     {
         if (IsSigningIn) return;

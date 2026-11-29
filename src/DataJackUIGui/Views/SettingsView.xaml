@@ -482,7 +482,7 @@
                                             FontSize="11"
                                             FontWeight="SemiBold"
                                             Foreground="#22d3ee"
-                                            Text="{Binding CurrentAppVersion, Mode=OneWay}" />
+                                            Text="{Binding LatestAppVersionBadge, Mode=OneWay}" />
                                     </Border>
                                     <TextBlock
                                         VerticalAlignment="Center"

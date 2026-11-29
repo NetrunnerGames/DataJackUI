@@ -477,16 +477,16 @@
                                 </Grid>
                             </Border>
                             <!--  Info  -->
-                            <StackPanel Margin="12,10,12,12">
+                            <StackPanel Margin="12,8,12,10">
                                 <TextBlock
-                                    Height="36"
+                                    MaxHeight="34"
                                     FontSize="13.5"
                                     FontWeight="SemiBold"
                                     Text="{Binding Name}"
                                     TextTrimming="CharacterEllipsis"
                                     TextWrapping="Wrap" />
                                 <TextBlock
-                                    Margin="0,4,0,0"
+                                    Margin="0,2,0,0"
                                     FontSize="11.5"
                                     Foreground="#6b7280"
                                     Text="{Binding AppId, StringFormat={x:Static res:Strings.Common_AppId}}" />
@@ -498,7 +498,7 @@
                                     TextTrimming="CharacterEllipsis"
                                     Visibility="{Binding IsCloudOnly, Converter={StaticResource InverseBoolToVis}}" />
                                 <ui:Button
-                                    Margin="0,4,0,0"
+                                    Margin="0,4,0,2"
                                     Padding="10,4"
                                     HorizontalAlignment="Stretch"
                                     Appearance="Primary"

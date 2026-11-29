@@ -30,6 +30,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private double _downloadProgress;
     [ObservableProperty] private string? _updateStatusText;
     [ObservableProperty] private string _updateStatusColor = "#9ca3af";
+    [ObservableProperty] private string _latestAppVersionBadge = "";
 
     public string CurrentAppVersion => $"v{typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "2.21.0"}";
 
@@ -245,6 +246,8 @@ public partial class SettingsViewModel : ObservableObject
         _auth.AuthStateChanged += RefreshAccount;
         RefreshAccount();
         RefreshSteam();
+        _latestAppVersionBadge = CurrentAppVersion;
+        _ = FetchLatestAppVersionAsync();
         if (_unlocker is not null)
         {
             _ = CheckIceBreakerUpdatesAsync();
@@ -498,9 +501,33 @@ public partial class SettingsViewModel : ObservableObject
     private void OpenWebsite() =>
         Process.Start(new ProcessStartInfo(AppConfig.ApiBaseUrl) { UseShellExecute = true });
 
+    private async Task FetchLatestAppVersionAsync()
+    {
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            http.DefaultRequestHeaders.Add("User-Agent", AppConfig.DefaultUserAgent);
+            var res = await http.GetAsync("https://api.github.com/repos/NetrunnerGames/DataJackUI/releases/latest");
+            if (res.IsSuccessStatusCode)
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+                if (doc.RootElement.TryGetProperty("tag_name", out var tagProp))
+                {
+                    string? tag = tagProp.GetString()?.Trim();
+                    if (!string.IsNullOrEmpty(tag))
+                    {
+                        LatestAppVersionBadge = tag.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? tag : $"v{tag}";
+                    }
+                }
+            }
+        }
+        catch { /* keep fallback CurrentAppVersion */ }
+    }
+
     [RelayCommand]
     private async Task CheckForUpdatesAsync()
     {
+        _ = FetchLatestAppVersionAsync();
         IsCheckingForUpdates = true;
         IsDownloadingUpdate = false;
         DownloadProgress = 0;

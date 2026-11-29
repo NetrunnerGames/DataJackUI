@@ -354,15 +354,58 @@ public class AuthService
     }
 
     /// <summary>
-    /// Native Discord Desktop IPC sign-in.
+    /// Native Discord Desktop IPC sign-in with automatic browser OAuth fallback.
     /// </summary>
     public async Task SignInAsync(CancellationToken ct = default)
     {
-        // 1. Get the raw OAuth code from the local Discord Desktop Client via IPC
-        string code = await GetDiscordIpcCodeAsync(ct);
+        try
+        {
+            // 1. Try local Discord Desktop Client via IPC
+            string code = await GetDiscordIpcCodeAsync(ct);
 
-        // 2. Exchange code with Worker for session
-        await ExchangeCodeForSessionAsync(code, ct);
+            // 2. Exchange code with Worker for session
+            await ExchangeCodeForSessionAsync(code, null, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (AuthException)
+        {
+            // Fall back to browser-based Discord OAuth if IPC fails or Discord desktop isn't running
+            await SignInWithDiscordBrowserAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// Browser-based Discord OAuth sign-in using local callback listener (http://localhost:53789/callback).
+    /// </summary>
+    public async Task SignInWithDiscordBrowserAsync(CancellationToken ct = default)
+    {
+        string clientId = await GetDiscordClientIdAsync(ct);
+        if (string.IsNullOrEmpty(clientId)) clientId = AppConfig.DiscordClientId;
+
+        using var listener = new HttpListener();
+        listener.Prefixes.Add(AppConfig.OAuthCallbackUrl.TrimEnd('/') + "/");
+        try
+        {
+            listener.Start();
+        }
+        catch (Exception ex)
+        {
+            throw new AuthException($"Could not start local listener for Discord browser auth: {ex.Message}");
+        }
+
+        string authUrl = "https://discord.com/oauth2/authorize?" +
+            $"client_id={Uri.EscapeDataString(clientId)}&" +
+            $"redirect_uri={Uri.EscapeDataString(AppConfig.OAuthCallbackUrl)}&" +
+            "response_type=code&" +
+            "scope=identify%20email%20guilds";
+
+        Process.Start(new ProcessStartInfo(authUrl) { UseShellExecute = true });
+
+        string code = await WaitForCallbackAsync(listener, ct);
+        await ExchangeCodeForSessionAsync(code, AppConfig.OAuthCallbackUrl, ct);
     }
 
     /// <summary>
@@ -533,12 +576,16 @@ public class AuthService
     /// <summary>
     /// Exchange an OAuth authorization code (from Discord IPC or datajackui:// protocol URL) for a session via Cloudflare Auth Worker.
     /// </summary>
-    public async Task ExchangeCodeForSessionAsync(string code, CancellationToken ct = default)
+    public async Task ExchangeCodeForSessionAsync(string code, string? redirectUri = null, CancellationToken ct = default)
     {
+        object payload = string.IsNullOrEmpty(redirectUri)
+            ? new { code }
+            : new { code, redirect_uri = redirectUri };
+
         var req = new HttpRequestMessage(HttpMethod.Post, AppConfig.DiscordAuthWorkerUrl)
         {
             Content = new StringContent(
-                JsonSerializer.Serialize(new { code }),
+                JsonSerializer.Serialize(payload),
                 Encoding.UTF8, "application/json"),
         };
 
