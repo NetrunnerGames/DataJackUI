@@ -1,12 +1,14 @@
 using System.Windows;
 using System.Windows.Controls;
+using DataJackUIGui.ViewModels;
 
 namespace DataJackUIGui.Views;
 
 public partial class FaqView : UserControl
 {
-    public FaqView()
+    public FaqView(FaqViewModel vm)
     {
+        DataContext = vm;
         InitializeComponent();
     }
 

@@ -434,6 +434,7 @@ public class AuthService
             $"redirect_uri={Uri.EscapeDataString(redirectUri)}&" +
             "response_type=code&" +
             "scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.profile%20openid&" +
+            "access_type=offline&prompt=consent&" +
             $"code_challenge={challenge}&code_challenge_method=S256&" +
             "access_type=offline&prompt=select_account";
 
@@ -828,14 +829,11 @@ public class AuthService
         {
             try
             {
-                var googleRefreshReq = new HttpRequestMessage(HttpMethod.Post, "https://oauth2.googleapis.com/token")
+                var googleRefreshReq = new HttpRequestMessage(HttpMethod.Post, $"{AppConfig.AuthWorkerUrl}/api/auth/google/refresh")
                 {
-                    Content = new FormUrlEncodedContent(new Dictionary<string, string>
-                    {
-                        ["client_id"] = GoogleClientId,
-                        ["refresh_token"] = _refreshToken,
-                        ["grant_type"] = "refresh_token"
-                    })
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(new { client_id = GoogleClientId, refresh_token = _refreshToken }),
+                        Encoding.UTF8, "application/json")
                 };
                 var googleRefreshRes = await _http.SendAsync(googleRefreshReq);
                 if (googleRefreshRes.IsSuccessStatusCode)
