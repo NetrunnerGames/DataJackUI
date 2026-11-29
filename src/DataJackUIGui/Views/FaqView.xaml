@@ -87,10 +87,33 @@
                                             x:Name="FaqVideoPlayer"
                                             Height="360"
                                             LoadedBehavior="Manual"
-                                            Source="{Binding VideoUrl}"
+                                            MediaOpened="FaqVideoPlayer_MediaOpened"
                                             Stretch="Uniform"
                                             UnloadedBehavior="Stop" />
                                     </Border>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider
+                                            x:Name="FaqVideoSeekSlider"
+                                            Grid.Column="0"
+                                            VerticalAlignment="Center"
+                                            Minimum="0"
+                                            PreviewMouseLeftButtonDown="SeekSlider_PreviewMouseDown"
+                                            PreviewMouseLeftButtonUp="SeekSlider_PreviewMouseUp"
+                                            Tag="{Binding ElementName=FaqVideoPlayer}" />
+                                        <TextBlock
+                                            x:Name="FaqVideoTimeText"
+                                            Grid.Column="1"
+                                            Margin="10,0,0,0"
+                                            VerticalAlignment="Center"
+                                            FontFamily="Consolas"
+                                            FontSize="11.5"
+                                            Foreground="#9ca3af"
+                                            Text="00:00 / 00:00" />
+                                    </Grid>
                                     <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
                                         <ui:Button
                                             Padding="12,5"
