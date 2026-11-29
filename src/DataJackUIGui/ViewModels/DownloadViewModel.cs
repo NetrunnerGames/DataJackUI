@@ -424,6 +424,7 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
     [ObservableProperty] private string _paymentAmountText = "₹100";
     [ObservableProperty] private System.Windows.Media.ImageSource? _paymentQrImage;
     [ObservableProperty] private string _paymentUtr = "";
+    [ObservableProperty] private string _paymentReferralCode = "";
     [ObservableProperty] private string? _paymentError;
     [ObservableProperty] private string? _paymentSuccessMessage;
     [ObservableProperty] private bool _isVerifyingPayment;
@@ -436,6 +437,7 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
         PaymentAmountText = $"₹{PaymentAmount}";
         PaymentQrImage = isDenuvo ? PaymentService.GetQr200Image() : PaymentService.GetQr100Image();
         PaymentUtr = "";
+        PaymentReferralCode = "";
         PaymentError = null;
         PaymentSuccessMessage = null;
         IsVerifyingPayment = false;
@@ -449,6 +451,7 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
         IsPaymentRequired = false;
         _pendingAfterPaymentAction = null;
         PaymentUtr = "";
+        PaymentReferralCode = "";
         PaymentError = null;
         PaymentSuccessMessage = null;
         IsVerifyingPayment = false;
@@ -466,12 +469,19 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
             return;
         }
 
+        string referralCode = PaymentReferralCode?.Trim().ToUpperInvariant() ?? "";
+        if (string.IsNullOrWhiteSpace(referralCode))
+        {
+            PaymentError = "Please enter a valid Reseller / Affiliate Code.";
+            return;
+        }
+
         IsVerifyingPayment = true;
         PaymentError = null;
 
         try
         {
-            var (success, error) = await _payment.VerifyPaymentAsync(PaymentAppId, utr, PaymentAmount, PaymentAmount == 200);
+            var (success, error) = await _payment.VerifyPaymentAsync(PaymentAppId, utr, PaymentAmount, PaymentAmount == 200, referralCode);
             if (!success)
             {
                 PaymentError = error ?? "Payment verification failed. Check your UTR and try again.";

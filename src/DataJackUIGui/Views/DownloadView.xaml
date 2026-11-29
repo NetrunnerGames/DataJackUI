@@ -1413,6 +1413,17 @@
                             FontSize="11.5"
                             FontWeight="Medium"
                             Foreground="#d1d5db"
+                            Text="Reseller / Affiliate Code" />
+                        <ui:TextBox
+                            Margin="0,6,0,10"
+                            MaxLength="32"
+                            PlaceholderText="e.g. SUM1TH"
+                            Text="{Binding PaymentReferralCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock
+                            FontSize="11.5"
+                            FontWeight="Medium"
+                            Foreground="#d1d5db"
                             Text="12-digit UPI Reference / UTR Number" />
                         <ui:TextBox
                             Margin="0,6,0,0"

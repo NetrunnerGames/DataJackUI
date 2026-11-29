@@ -119,12 +119,18 @@ public class PaymentService
     /// <summary>
     /// Verifies the 12-digit UPI Reference / UTR number against the AuthNetrunnerGames Cloudflare Worker.
     /// </summary>
-    public async Task<(bool Success, string? Error)> VerifyPaymentAsync(long appId, string utr, int amount, bool isDenuvo)
+    public async Task<(bool Success, string? Error)> VerifyPaymentAsync(long appId, string utr, int amount, bool isDenuvo, string referralCode = "")
     {
         string cleanUtr = utr.Trim();
         if (cleanUtr.Length != 12 || !long.TryParse(cleanUtr, out _))
         {
             return (false, "Please enter a valid 12-digit UPI Reference / UTR number.");
+        }
+
+        string cleanReferral = referralCode.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(cleanReferral))
+        {
+            return (false, "Please enter a valid Reseller / Affiliate Code.");
         }
 
         string? discordId = !string.IsNullOrEmpty(_auth.DiscordId) ? _auth.DiscordId : _auth.UserId;
@@ -155,6 +161,7 @@ public class PaymentService
                 utr = cleanUtr,
                 amount = amount,
                 is_denuvo = isDenuvo,
+                referral_code = cleanReferral,
                 token = token,
                 access_token = token
             };
