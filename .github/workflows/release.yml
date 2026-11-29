@@ -185,7 +185,10 @@ jobs:
           $client = [System.Net.Http.HttpClient]::new()
           $client.Timeout = [TimeSpan]::FromMinutes(2)
           if (-not [string]::IsNullOrWhiteSpace($env:BOT_SECRET)) {
-            $client.DefaultRequestHeaders.Add("X-Bot-Secret", $env:BOT_SECRET)
+            $cleanSecret = ($env:BOT_SECRET -replace '[^\x20-\x7E]', '').Trim()
+            if ($cleanSecret) {
+              $null = $client.DefaultRequestHeaders.TryAddWithoutValidation("X-Bot-Secret", $cleanSecret)
+            }
           }
 
           $content = [System.Net.Http.MultipartFormDataContent]::new("----DataJackUIBoundary$([Guid]::NewGuid().ToString('N'))")
