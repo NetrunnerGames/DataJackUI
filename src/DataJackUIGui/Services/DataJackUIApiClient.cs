@@ -1156,6 +1156,89 @@ public class DataJackUIApiClient
         return DownloadFileAsync(url, $"{appid}.zip", progress, ct);
     }
 
+    public async Task<Dictionary<long, string>> GetBuildManifestsFromDepotBoxAsync(string buildId, CancellationToken ct = default)
+    {
+        var result = new Dictionary<long, string>();
+        if (string.IsNullOrWhiteSpace(buildId)) return result;
+
+        string[] endpoints =
+        [
+            $"{AppConfig.ApiBaseUrl}/api/depotbox/api/v1/builds/{Uri.EscapeDataString(buildId.Trim())}",
+            $"{AppConfig.ApiBaseUrl}/api/depotbox/api/depotboxtool/v1/build-details?build_id={Uri.EscapeDataString(buildId.Trim())}"
+        ];
+
+        foreach (string url in endpoints)
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                if (_auth.IsSignedIn)
+                {
+                    try
+                    {
+                        var token = await _auth.GetValidAccessTokenAsync();
+                        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                    }
+                    catch { }
+                }
+
+                using var res = await _http.SendAsync(req, ct);
+                if (!res.IsSuccessStatusCode) continue;
+
+                string json = await res.Content.ReadAsStringAsync(ct);
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+
+                JsonElement depotsEl = root;
+                if (root.ValueKind == JsonValueKind.Object)
+                {
+                    if (root.TryGetProperty("depots", out var d)) depotsEl = d;
+                    else if (root.TryGetProperty("manifests", out var m)) depotsEl = m;
+                    else if (root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object && data.TryGetProperty("depots", out var dd)) depotsEl = dd;
+                }
+
+                if (depotsEl.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var prop in depotsEl.EnumerateObject())
+                    {
+                        if (!long.TryParse(prop.Name, out long depotId)) continue;
+                        string? manifestId = prop.Value.ValueKind switch
+                        {
+                            JsonValueKind.String => prop.Value.GetString(),
+                            JsonValueKind.Number => prop.Value.GetRawText(),
+                            JsonValueKind.Object when prop.Value.TryGetProperty("manifest_id", out var m1) => m1.ToString(),
+                            JsonValueKind.Object when prop.Value.TryGetProperty("manifestId", out var m2) => m2.ToString(),
+                            JsonValueKind.Object when prop.Value.TryGetProperty("gid", out var m3) => m3.ToString(),
+                            _ => null
+                        };
+                        if (!string.IsNullOrWhiteSpace(manifestId) && long.TryParse(manifestId, out _))
+                            result[depotId] = manifestId;
+                    }
+                }
+                else if (depotsEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in depotsEl.EnumerateArray())
+                    {
+                        if (item.ValueKind != JsonValueKind.Object) continue;
+                        string? dStr = item.TryGetProperty("depot_id", out var d1) ? d1.ToString()
+                            : item.TryGetProperty("depotId", out var d2) ? d2.ToString()
+                            : item.TryGetProperty("id", out var d3) ? d3.ToString() : null;
+                        string? mStr = item.TryGetProperty("manifest_id", out var m1) ? m1.ToString()
+                            : item.TryGetProperty("manifestId", out var m2) ? m2.ToString()
+                            : item.TryGetProperty("gid", out var m3) ? m3.ToString() : null;
+                        if (long.TryParse(dStr, out long depotId) && !string.IsNullOrWhiteSpace(mStr) && long.TryParse(mStr, out _))
+                            result[depotId] = mStr;
+                    }
+                }
+
+                if (result.Count > 0) return result;
+            }
+            catch { }
+        }
+
+        return result;
+    }
+
     public async Task<bool> CheckDepotBoxManifestAvailabilityAsync(string appid, CancellationToken ct = default)
     {
         try

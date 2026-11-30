@@ -193,6 +193,7 @@ public partial class BuildsViewModel : PagedListViewModel<LuaTileViewModel>
     private readonly SteamLibraryService _library;
 
     private readonly HardwareAppIdService _hardware;
+    private readonly DataJackUIApiClient? _api;
 
     public GameToolsViewModel Tools { get; }
 
@@ -206,9 +207,10 @@ public partial class BuildsViewModel : PagedListViewModel<LuaTileViewModel>
         SteamAppInfoCache appInfo, CoverCache covers, SteamDepotInfo depotInfo, ToastService toast,
         SettingsService settings, DepotDownloaderService depotTool, DownloadQueue queue,
         ManifestJobFactory jobs, SteamLibraryService library, HardwareAppIdService hardware,
-        GameToolsViewModel tools)
+        GameToolsViewModel tools, DataJackUIApiClient? api = null)
     {
         Tools = tools;
+        _api = api;
         _depotTool = depotTool;
         _queue = queue;
         _jobs = jobs;
@@ -1304,6 +1306,19 @@ public partial class BuildsViewModel : PagedListViewModel<LuaTileViewModel>
                 foreach (var (depotIdStr, manifestIdStr) in matchingVariant.ManifestIds)
                 {
                     if (long.TryParse(depotIdStr, out long depotId) && !string.IsNullOrWhiteSpace(manifestIdStr))
+                    {
+                        targetPairs.Add((depotId, manifestIdStr));
+                    }
+                }
+            }
+
+            // 1.5. Query DepotBox Private Build API (/api/v1/builds/{id} & /api/depotboxtool/v1/build-details)
+            if (targetPairs.Count == 0 && _api is not null)
+            {
+                var dbxManifests = await _api.GetBuildManifestsFromDepotBoxAsync(buildIdStr);
+                foreach (var (depotId, manifestIdStr) in dbxManifests)
+                {
+                    if (!targetPairs.Any(p => p.DepotId == depotId))
                     {
                         targetPairs.Add((depotId, manifestIdStr));
                     }
