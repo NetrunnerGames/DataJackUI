@@ -296,7 +296,7 @@
                                 Name="Bar"
                                 Height="2"
                                 VerticalAlignment="Bottom"
-                                Background="#a78bfa"
+                                Background="{DynamicResource SystemAccentColorBrush}"
                                 CornerRadius="1"
                                 Visibility="Hidden" />
                         </Grid>
@@ -575,8 +575,10 @@
                     </Grid>
 
                     <TabControl
+                        x:Name="BuildsTabControl"
                         Grid.Row="1"
                         SelectedIndex="{Binding SelectedTab}"
+                        SelectionChanged="BuildsTabControl_SelectionChanged"
                         Style="{StaticResource UnderlineTabs}">
                         <TabItem Header="{x:Static res:Strings.Nav_Builds}">
                             <Grid>

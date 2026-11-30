@@ -56,6 +56,7 @@
                     Orientation="Horizontal">
                     <Button
                         Margin="0,0,18,0"
+                        Click="ViewTab_Click"
                         Command="{Binding SetViewModeCommand}"
                         CommandParameter="0"
                         Content="Installed on this PC"
@@ -91,6 +92,7 @@
                     </Button>
 
                     <Button
+                        Click="ViewTab_Click"
                         Command="{Binding SetViewModeCommand}"
                         CommandParameter="1"
                         Content="Purchased (Cloud)"

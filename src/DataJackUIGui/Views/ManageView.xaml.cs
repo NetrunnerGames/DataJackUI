@@ -70,6 +70,15 @@ public partial class ManageView : UserControl
     private void Scrim_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
         _viewModel.CloseDetailCommand.Execute(null);
 
+    private void ViewTab_Click(object sender, RoutedEventArgs e)
+    {
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        var tt = TileScroller.RenderTransform as System.Windows.Media.TranslateTransform ?? new System.Windows.Media.TranslateTransform();
+        TileScroller.RenderTransform = tt;
+        TileScroller.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+        tt.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+    }
+
     private static T? FindAncestor<T>(DependencyObject current) where T : DependencyObject
     {
         while (current is not null)

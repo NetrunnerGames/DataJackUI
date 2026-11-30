@@ -1189,8 +1189,23 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
         }
         else
         {
-            InstallFailed = !result.Ok;
-            InstallStatus = result.Message;
+            if (result.Ok)
+            {
+                InstallFailed = false;
+                InstallStatus = null;
+                string gameName = Details?.Name ?? item.Title;
+                var dlcMatch = System.Text.RegularExpressions.Regex.Match(result.Message ?? "", @"(\d+)\s+DLC", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                int dlcCount = dlcMatch.Success && int.TryParse(dlcMatch.Groups[1].Value, out int parsedDlc) ? parsedDlc : 0;
+                string addedMsg = dlcCount > 0
+                    ? $"{gameName} is added with {dlcCount} DLC"
+                    : $"{gameName} is added";
+                _toast.Show("Game Added", addedMsg);
+            }
+            else
+            {
+                InstallFailed = true;
+                InstallStatus = result.Message;
+            }
             _fastFetchSource = null;
         }
 
