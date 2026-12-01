@@ -103,7 +103,10 @@ public class AuthService
         }
         try
         {
-            if (string.IsNullOrEmpty(DiscordId))
+            bool looksLikeDiscord = !string.IsNullOrEmpty(DiscordId) ||
+                                    (UserId is { Length: >= 15 } && UserId.All(char.IsDigit)) ||
+                                    (!string.IsNullOrEmpty(_accessToken) && _accessToken.StartsWith("eyJ", StringComparison.Ordinal));
+            if (!looksLikeDiscord)
             {
                 await RefreshAsync();
             }
@@ -175,7 +178,9 @@ public class AuthService
         if (!IsSignedIn || string.IsNullOrEmpty(_accessToken))
             return false;
 
-        bool isGoogle = string.IsNullOrEmpty(DiscordId);
+        bool isGoogle = string.IsNullOrEmpty(DiscordId) &&
+                        !(UserId is { Length: >= 15 } && UserId.All(char.IsDigit)) &&
+                        !(!string.IsNullOrEmpty(_accessToken) && _accessToken.StartsWith("eyJ", StringComparison.Ordinal));
 
         try
         {
@@ -214,7 +219,21 @@ public class AuthService
 
             if (!isGoogle && root.TryGetProperty("user_id", out var userIdProp))
             {
-                DiscordId = userIdProp.ValueKind == JsonValueKind.String ? userIdProp.GetString() : userIdProp.ToString();
+                string? newDiscordId = userIdProp.ValueKind == JsonValueKind.String ? userIdProp.GetString() : userIdProp.ToString();
+                if (!string.IsNullOrEmpty(newDiscordId) && newDiscordId != DiscordId)
+                {
+                    DiscordId = newDiscordId;
+                    SaveStored(new StoredAuth
+                    {
+                        RefreshToken = _refreshToken ?? "",
+                        AccessToken = _accessToken ?? "",
+                        ExpiresAt = _expiresAt,
+                        Username = Username,
+                        UserId = UserId,
+                        AvatarUrl = AvatarUrl,
+                        DiscordId = DiscordId,
+                    });
+                }
             }
 
             if (root.TryGetProperty("is_owner", out var isOwnerProp) && (isOwnerProp.ValueKind == JsonValueKind.True || isOwnerProp.ValueKind == JsonValueKind.False))
@@ -946,6 +965,7 @@ public class AuthService
             UserId = session.User.Id ?? DiscordId ?? "";
             Email = session.User.Email;
             AvatarUrl = meta?.AvatarUrl;
+            DiscordId = meta?.ProviderId ?? meta?.Sub ?? (!string.IsNullOrEmpty(session.User.Id) ? session.User.Id : DiscordId);
         }
 
         SaveStored(new StoredAuth
