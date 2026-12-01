@@ -188,6 +188,12 @@ public class AuthService
             var res = await _http.SendAsync(verifyReq, ct);
             if (!res.IsSuccessStatusCode)
             {
+                int code = (int)res.StatusCode;
+                if (code >= 500 || code == 429)
+                {
+                    // Transient server/rate-limit error: preserve existing session
+                    return true;
+                }
                 SignOut();
                 return false;
             }
