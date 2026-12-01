@@ -103,7 +103,10 @@ public class AuthService
         }
         try
         {
-            await RefreshAsync();
+            if (string.IsNullOrEmpty(DiscordId))
+            {
+                await RefreshAsync();
+            }
             try
             {
                 bool inServer = await VerifyServerMembershipAsync();
