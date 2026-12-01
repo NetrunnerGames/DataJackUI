@@ -200,6 +200,7 @@ public class HttpServerService : IHostedService
     private async Task<(int, string)> RouteGetAsync(string path)
     {
         if (MatchGet(path, "/has/{appid}", out var id1)) return await HandleHas(long.Parse(id1));
+        if (MatchGet(path, "/check-build-update/{appid}", out var idUpd)) return await HandleCheckBuildUpdate(long.Parse(idUpd));
         if (MatchGet(path, "/add-status/{appid}", out var id2)) return HandleAddStatus(long.Parse(id2));
         if (MatchGet(path, "/download-status/{appid}", out var id3)) return HandleStatus(long.Parse(id3));
         if (path == "/loaded-apps") return await HandleReadLoadedApps();
@@ -211,6 +212,7 @@ public class HttpServerService : IHostedService
     private async Task<(int, string)> RoutePostAsync(HttpListenerRequest req, string path)
     {
         if (MatchPost(path, "/add/{appid}", out var id1)) return await HandleAdd(long.Parse(id1), req);
+        if (MatchPost(path, "/apply-build-update/{appid}", out var idApplyUpd)) return await HandleApplyBuildUpdate(long.Parse(idApplyUpd));
         if (MatchPost(path, "/add-source/{appid}", out var id2)) return await HandleAddSource(long.Parse(id2), req);
         if (MatchPost(path, "/check-sources/{appid}", out var id3)) return await HandleCheckSources(long.Parse(id3));
         if (MatchPost(path, "/download/{appid}", out var id4)) return await HandleDownload(long.Parse(id4), req);
@@ -631,6 +633,93 @@ public class HttpServerService : IHostedService
             catch (Exception ex) { _log.LogWarning("UI action failed: {Message}", ex.Message); }
         });
         return (200, Json(new { success = true }));
+    }
+
+    private async Task<(int, string)> HandleCheckBuildUpdate(long appId)
+    {
+        try
+        {
+            var steam = _services.GetRequiredService<SteamService>();
+            if (steam.EffectivePath is not { } steamDir)
+                return (200, Json(new { updateAvailable = false }));
+
+            string luaPath = Path.Combine(steamDir, "config", "stplug-in", $"{appId}.lua");
+            if (!File.Exists(luaPath))
+                return (200, Json(new { updateAvailable = false }));
+
+            string luaText = await File.ReadAllTextAsync(luaPath);
+            var parsed = LuaFileParser.Parse(luaText, appId);
+            if (parsed.ActivePins.Count == 0)
+                return (200, Json(new { updateAvailable = false }));
+
+            var depotInfo = _services.GetRequiredService<SteamDepotInfo>();
+            var info = await depotInfo.GetAsync(appId);
+            if (info is null)
+                return (200, Json(new { updateAvailable = false }));
+
+            bool hasNewer = false;
+            foreach (var d in info.Depots)
+            {
+                if (!string.IsNullOrWhiteSpace(d.PublicManifestId) &&
+                    parsed.ActivePins.TryGetValue(d.Id, out string? currentMid) &&
+                    !string.Equals(currentMid, d.PublicManifestId, StringComparison.OrdinalIgnoreCase))
+                {
+                    hasNewer = true;
+                    break;
+                }
+            }
+
+            return (200, Json(new { updateAvailable = hasNewer, buildId = info.PublicBuildId ?? "" }));
+        }
+        catch (Exception ex)
+        {
+            return (200, Json(new { updateAvailable = false, error = ex.Message }));
+        }
+    }
+
+    private async Task<(int, string)> HandleApplyBuildUpdate(long appId)
+    {
+        try
+        {
+            var steam = _services.GetRequiredService<SteamService>();
+            if (steam.EffectivePath is not { } steamDir)
+                return (400, JsonErr("Steam path not configured"));
+
+            string luaPath = Path.Combine(steamDir, "config", "stplug-in", $"{appId}.lua");
+            if (!File.Exists(luaPath))
+                return (404, JsonErr("Lua file not found"));
+
+            var depotInfo = _services.GetRequiredService<SteamDepotInfo>();
+            var info = await depotInfo.GetAsync(appId);
+            if (info is null)
+                return (502, JsonErr("Could not fetch latest depot info"));
+
+            string luaText = await File.ReadAllTextAsync(luaPath);
+            var parsed = LuaFileParser.Parse(luaText, appId);
+            int updatedCount = 0;
+
+            foreach (var d in info.Depots)
+            {
+                if (!string.IsNullOrWhiteSpace(d.PublicManifestId) &&
+                    parsed.ActivePins.TryGetValue(d.Id, out string? currentMid) &&
+                    !string.Equals(currentMid, d.PublicManifestId, StringComparison.OrdinalIgnoreCase))
+                {
+                    luaText = LuaEditor.SetDepotManifest(luaText, d.Id, d.PublicManifestId!);
+                    updatedCount++;
+                }
+            }
+
+            if (updatedCount > 0)
+            {
+                await File.WriteAllTextAsync(luaPath, luaText);
+            }
+
+            return (200, Json(new { ok = true, updatedCount, buildId = info.PublicBuildId ?? "" }));
+        }
+        catch (Exception ex)
+        {
+            return (500, JsonErr(ex.Message));
+        }
     }
 
     private (int, string) HandleApiList()
