@@ -38,7 +38,7 @@ public record ContentDepot(long Id, long Size, long? DlcAppId, bool IsShared, st
 /// behind a pinned lua is (null when the app declares no branches).
 /// </summary>
 public record AppDepotInfo(long AppId, IReadOnlyList<ContentDepot> Depots, IReadOnlyList<long> DlcIds,
-    IReadOnlyList<string> LaunchExes, string? PublicBuildId = null);
+    IReadOnlyList<string> LaunchExes, string? PublicBuildId = null, string? CommunityIconUrl = null);
 
 public class SteamDepotInfo
 {
@@ -153,7 +153,14 @@ public class SteamDepotInfo
                 if (long.TryParse(part, out long id)) dlcIds.Add(id);
         }
 
-        return new AppDepotInfo(appId, depots, dlcIds, ParseLaunchExes(app), publicBuildId);
+        string? communityIconUrl = null;
+        if (app.TryGetProperty("common", out var common) && common.ValueKind == JsonValueKind.Object &&
+            common.TryGetProperty("icon", out var iconEl) && iconEl.GetString() is { Length: > 0 } iconHash)
+        {
+            communityIconUrl = $"https://shared.fastly.steamstatic.com/community_assets/images/apps/{appId}/{iconHash}.jpg";
+        }
+
+        return new AppDepotInfo(appId, depots, dlcIds, ParseLaunchExes(app), publicBuildId, communityIconUrl);
     }
 
     /// <summary>The manifest id (gid) the public branch currently ships for this depot, or null.</summary>

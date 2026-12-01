@@ -35,9 +35,33 @@ public partial class LuaTileViewModel : ObservableObject
     private int _resolving; // 0/1 in-progress guard; retries on later views while Cover is still null
     private bool _nameIsPlaceholder; // cleared once a real name is resolved, so we stop re-fetching
 
+    private static readonly System.Windows.Media.Brush DefaultIconBackground = CreateDefaultIconBackground();
+    private static System.Windows.Media.Brush CreateDefaultIconBackground()
+    {
+        var b = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x11, 0xFF, 0xFF, 0xFF));
+        b.Freeze();
+        return b;
+    }
+
     [ObservableProperty] private string _name;
     [ObservableProperty] private ImageSource? _cover;
+    [ObservableProperty] private ImageSource? _icon;
+    [ObservableProperty] private System.Windows.Media.Brush _iconBackground = DefaultIconBackground;
     [ObservableProperty] private bool _isSelected;
+
+    public async Task EnsureIconAsync(SteamDepotInfo depotInfo)
+    {
+        if (Icon is not null) return;
+        var info = await depotInfo.GetAsync(AppId);
+        if (info?.CommunityIconUrl is not { Length: > 0 } url) return;
+        bool isPng = url.Split('?', '#')[0].EndsWith(".png", StringComparison.OrdinalIgnoreCase);
+        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        {
+            if (isPng) IconBackground = System.Windows.Media.Brushes.Transparent;
+            if (Icon is null)
+                Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri(url));
+        });
+    }
 
     /// <summary>True when this game is linked to the user's cloud account but not yet installed locally.</summary>
     [ObservableProperty] private bool _isCloudOnly;

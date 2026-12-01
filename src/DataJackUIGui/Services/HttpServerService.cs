@@ -216,6 +216,7 @@ public class HttpServerService : IHostedService
         if (MatchPost(path, "/add-source/{appid}", out var id2)) return await HandleAddSource(long.Parse(id2), req);
         if (MatchPost(path, "/check-sources/{appid}", out var id3)) return await HandleCheckSources(long.Parse(id3));
         if (MatchPost(path, "/download/{appid}", out var id4)) return await HandleDownload(long.Parse(id4), req);
+        if (MatchPost(path, "/workshop/{workshopId}/download", out var wId)) return await HandleWorkshopDownload(wId);
         if (MatchPost(path, "/cancel/{appid}", out var id5)) return HandleCancel(long.Parse(id5));
         if (MatchPost(path, "/remove/{appid}", out var id6)) return HandleRemove(long.Parse(id6));
         if (MatchPost(path, "/open/fix/{appid}", out var id7)) return HandleOpenFix(long.Parse(id7));
@@ -228,6 +229,37 @@ public class HttpServerService : IHostedService
         if (path == "/loaded-apps") return HandleDismissLoadedApps();
 
         return (404, JsonErr("Not found"));
+    }
+
+    private async Task<(int, string)> HandleWorkshopDownload(string workshopId)
+    {
+        var api = _services.GetRequiredService<DataJackUIApiClient>();
+        var (info, lookupErr) = await api.LookupWorkshopItemAsync(workshopId);
+        if (info is null)
+            return (400, JsonErr(lookupErr ?? "Workshop lookup failed."));
+
+        if (!string.Equals(info.Type, "manifest", StringComparison.OrdinalIgnoreCase))
+            return (400, JsonErr($"Workshop item '{info.Title}' is type '{info.Type}' (manifest not available)."));
+
+        string dir = Path.Combine(TempDir, "workshop", info.WorkshopId);
+        Directory.CreateDirectory(dir);
+        string destPath = Path.Combine(dir, info.Filename);
+
+        var (ok, dlErr) = await api.DownloadWorkshopManifestAsync(info.WorkshopId, destPath);
+        if (!ok)
+            return (502, JsonErr(dlErr ?? "Failed to download workshop manifest."));
+
+        return (200, Json(new
+        {
+            success = true,
+            workshop_id = info.WorkshopId,
+            title = info.Title,
+            app_id = info.AppId,
+            depot_id = info.DepotId,
+            manifest_id = info.ManifestId,
+            filename = info.Filename,
+            path = destPath
+        }));
     }
 
     private static bool MatchGet(string? path, string pattern, out string id)
@@ -649,7 +681,7 @@ public class HttpServerService : IHostedService
 
             string luaText = await File.ReadAllTextAsync(luaPath);
             var parsed = LuaFileParser.Parse(luaText, appId);
-            if (parsed.ActivePins.Count == 0)
+            if (parsed is null || parsed.ActivePins.Count == 0)
                 return (200, Json(new { updateAvailable = false }));
 
             var depotInfo = _services.GetRequiredService<SteamDepotInfo>();
@@ -696,6 +728,9 @@ public class HttpServerService : IHostedService
 
             string luaText = await File.ReadAllTextAsync(luaPath);
             var parsed = LuaFileParser.Parse(luaText, appId);
+            if (parsed is null || parsed.ActivePins.Count == 0)
+                return (200, Json(new { ok = true, updatedCount = 0, buildId = info.PublicBuildId ?? "" }));
+
             int updatedCount = 0;
 
             foreach (var d in info.Depots)

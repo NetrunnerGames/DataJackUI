@@ -450,8 +450,12 @@ public partial class BuildsViewModel : PagedListViewModel<LuaTileViewModel>
         SelectedGame = Items.FirstOrDefault(g => g.AppId == appId);    // highlights the row
     }
 
-    /// <summary>Called by the view as a game row scrolls into view. Resolves its cover (cached after).</summary>
-    public void ResolveGame(LuaTileViewModel game) => _ = game.EnsureResolvedAsync(_appInfo, _covers);
+    /// <summary>Called by the view as a game row scrolls into view. Resolves its cover and icon (cached after).</summary>
+    public void ResolveGame(LuaTileViewModel game)
+    {
+        _ = game.EnsureResolvedAsync(_appInfo, _covers);
+        _ = game.EnsureIconAsync(_depotInfo);
+    }
 
     /// <summary>Set by App. The reverse of Manage's "Manage Build": open this game on the Manage page.</summary>
     public Action<long>? NavigateToManage { get; set; }
@@ -1276,6 +1280,75 @@ public partial class BuildsViewModel : PagedListViewModel<LuaTileViewModel>
     /// Gathers all depot ID + manifest ID pairs for the Build ID (from vault variants, SteamDepotInfo, or Lua parser),
     /// locks the depot manifests in Lua (setManifestid), and prompts to restart Steam.
     /// </summary>
+    // ── Workshop Downloader ─────────────────────────────────────────
+    [ObservableProperty] private string _workshopInput = "";
+    [ObservableProperty] private bool _isLoadingWorkshop;
+    [ObservableProperty] private string? _workshopError;
+    [ObservableProperty] private DataJackUIApiClient.WorkshopItemInfo? _workshopItem;
+
+    public bool HasWorkshopItem => WorkshopItem is not null;
+    public bool IsWorkshopManifestType => string.Equals(WorkshopItem?.Type, "manifest", StringComparison.OrdinalIgnoreCase);
+    public string WorkshopSizeText => WorkshopItem is { SizeBytes: > 0 } ? Services.Downloads.ByteFormat.Size(WorkshopItem.SizeBytes) : "Unknown";
+
+    partial void OnWorkshopItemChanged(DataJackUIApiClient.WorkshopItemInfo? value)
+    {
+        OnPropertyChanged(nameof(HasWorkshopItem));
+        OnPropertyChanged(nameof(IsWorkshopManifestType));
+        OnPropertyChanged(nameof(WorkshopSizeText));
+    }
+
+    [RelayCommand]
+    private async Task LookupWorkshopAsync()
+    {
+        if (_api is null || IsLoadingWorkshop) return;
+        IsLoadingWorkshop = true;
+        WorkshopError = null;
+        WorkshopItem = null;
+        try
+        {
+            var (item, err) = await _api.LookupWorkshopItemAsync(WorkshopInput);
+            if (item is null)
+            {
+                WorkshopError = err ?? "Workshop item not found.";
+                return;
+            }
+            WorkshopItem = item;
+        }
+        finally
+        {
+            IsLoadingWorkshop = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DownloadWorkshopManifestAsync()
+    {
+        if (_api is null || WorkshopItem is not { } item || !IsWorkshopManifestType) return;
+        if (_steam.EffectivePath is not { } steamDir)
+        {
+            _toast.Show("Workshop", "Steam path is not configured.", error: true);
+            return;
+        }
+
+        string destPath = Path.Combine(steamDir, "depotcache", item.Filename);
+        IsLoadingWorkshop = true;
+        WorkshopError = null;
+        try
+        {
+            var (ok, err) = await _api.DownloadWorkshopManifestAsync(item.WorkshopId, destPath);
+            if (!ok)
+            {
+                WorkshopError = err ?? "Failed to download workshop manifest.";
+                return;
+            }
+            _toast.Show("Workshop", $"Downloaded {item.Filename} for {item.Title}");
+        }
+        finally
+        {
+            IsLoadingWorkshop = false;
+        }
+    }
+
     [RelayCommand]
     private async Task LockBuildIdAsync()
     {

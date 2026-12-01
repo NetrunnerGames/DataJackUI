@@ -1156,6 +1156,98 @@ public class DataJackUIApiClient
         return DownloadFileAsync(url, $"{appid}.zip", progress, ct);
     }
 
+    public record WorkshopItemInfo(
+        string WorkshopId,
+        string Title,
+        string AppId,
+        string Type,
+        string DepotId,
+        string ManifestId,
+        string Filename,
+        long SizeBytes,
+        long TimeUpdated);
+
+    public static string? ExtractWorkshopId(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return null;
+        string trimmed = input.Trim();
+        if (long.TryParse(trimmed, out _)) return trimmed;
+        var m = System.Text.RegularExpressions.Regex.Match(trimmed, @"[?&]id=(\d+)");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    public async Task<(WorkshopItemInfo? Item, string? Error)> LookupWorkshopItemAsync(string workshopIdOrUrl, CancellationToken ct = default)
+    {
+        string? id = ExtractWorkshopId(workshopIdOrUrl);
+        if (string.IsNullOrEmpty(id))
+            return (null, "Please enter a valid Workshop ID or Steam Workshop URL.");
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://depotbox.lol/api/tools/v1/public/workshop/{Uri.EscapeDataString(id)}");
+            using var res = await _http.SendAsync(req, ct);
+            string json = await res.Content.ReadAsStringAsync(ct);
+
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            if (!res.IsSuccessStatusCode)
+            {
+                string err = root.TryGetProperty("error", out var ep) ? ep.GetString() ?? $"HTTP {(int)res.StatusCode}" : $"HTTP {(int)res.StatusCode}";
+                return (null, err);
+            }
+
+            if (!root.TryGetProperty("workshop", out var w) || w.ValueKind != JsonValueKind.Object)
+                return (null, "Invalid workshop response.");
+
+            string wId = w.TryGetProperty("workshop_id", out var p1) ? p1.ToString() : id;
+            string title = w.TryGetProperty("title", out var p2) ? p2.GetString() ?? $"Workshop {wId}" : $"Workshop {wId}";
+            string appId = w.TryGetProperty("app_id", out var p3) ? p3.ToString() : "";
+            string type = w.TryGetProperty("type", out var p4) ? p4.GetString() ?? "file" : "file";
+            string depotId = w.TryGetProperty("depot_id", out var p5) ? p5.ToString() : "";
+            string manifestId = w.TryGetProperty("manifest_id", out var p6) ? p6.ToString() : "";
+            string filename = w.TryGetProperty("filename", out var p7) ? p7.GetString() ?? $"{depotId}_{manifestId}.manifest" : $"{depotId}_{manifestId}.manifest";
+            long sizeBytes = w.TryGetProperty("size", out var p8) && long.TryParse(p8.ToString(), out long sz) ? sz : 0;
+            long timeUpdated = w.TryGetProperty("time_updated", out var p9) && long.TryParse(p9.ToString(), out long tu) ? tu : 0;
+
+            return (new WorkshopItemInfo(wId, title, appId, type, depotId, manifestId, filename, sizeBytes, timeUpdated), null);
+        }
+        catch (Exception ex)
+        {
+            return (null, $"Workshop lookup failed: {ex.Message}");
+        }
+    }
+
+    public async Task<(bool Ok, string? Error)> DownloadWorkshopManifestAsync(string workshopId, string destPath, CancellationToken ct = default)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://depotbox.lol/api/tools/v1/public/workshop/{Uri.EscapeDataString(workshopId)}/manifest");
+            using var res = await _http.SendAsync(req, ct);
+            if (!res.IsSuccessStatusCode)
+            {
+                string errBody = await res.Content.ReadAsStringAsync(ct);
+                try
+                {
+                    using var doc = JsonDocument.Parse(errBody);
+                    if (doc.RootElement.TryGetProperty("error", out var ep))
+                        return (false, ep.GetString() ?? $"HTTP {(int)res.StatusCode}");
+                }
+                catch { }
+                return (false, $"HTTP {(int)res.StatusCode}");
+            }
+
+            byte[] bytes = await res.Content.ReadAsByteArrayAsync(ct);
+            Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+            await File.WriteAllBytesAsync(destPath, bytes, ct);
+            return (true, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Download failed: {ex.Message}");
+        }
+    }
+
     public async Task<Dictionary<long, string>> GetBuildManifestsFromDepotBoxAsync(string buildId, CancellationToken ct = default)
     {
         var result = new Dictionary<long, string>();
