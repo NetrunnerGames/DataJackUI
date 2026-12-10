@@ -79,11 +79,20 @@
                         </Style>
                     </ui:NavigationView.Resources>
                     <ui:NavigationView.MenuItems>
-                        <ui:NavigationViewItem Click="TogglePane_Click" Content="Menu">
+                        <ui:NavigationViewItem
+                            Width="40"
+                            HorizontalAlignment="Left"
+                            Click="TogglePane_Click"
+                            ToolTip="Toggle navigation">
                             <ui:NavigationViewItem.Icon>
                                 <ui:SymbolIcon Symbol="LineHorizontal320" />
                             </ui:NavigationViewItem.Icon>
                         </ui:NavigationViewItem>
+                        <Border
+                            Height="1"
+                            Margin="10,4,10,4"
+                            Background="#26FFFFFF"
+                            Visibility="{Binding IsPaneOpen, ElementName=RootNavigation, Converter={StaticResource InverseBoolToVis}}" />
                         <ui:NavigationViewItem Content="{x:Static res:Strings.Nav_Home}" TargetPageType="{x:Type views:HomeView}">
                             <ui:NavigationViewItem.Icon>
                                 <ui:SymbolIcon Symbol="Home24" />
