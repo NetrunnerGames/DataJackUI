@@ -184,11 +184,13 @@ public static class ManifestFile
     /// </summary>
     private static bool TryDecryptName(byte[] cipher, byte[] key)
     {
-        using var ecb = Aes.Create();
-        ecb.Key = key;
-        ecb.Mode = CipherMode.ECB;
-        ecb.Padding = PaddingMode.None;
-        byte[] iv = ecb.CreateDecryptor().TransformFinalBlock(cipher, 0, 16);
+        // Single-block AES-ECB decrypt is equivalent to AES-CBC with a zero IV.
+        using var ivAes = Aes.Create();
+        ivAes.Key = key;
+        ivAes.IV = new byte[16];
+        ivAes.Mode = CipherMode.CBC;
+        ivAes.Padding = PaddingMode.None;
+        byte[] iv = ivAes.CreateDecryptor().TransformFinalBlock(cipher, 0, 16);
 
         using var cbc = Aes.Create();
         cbc.Key = key;
