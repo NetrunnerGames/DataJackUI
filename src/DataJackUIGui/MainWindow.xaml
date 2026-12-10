@@ -66,10 +66,24 @@
                     CompactPaneLength="48"
                     IsBackButtonVisible="Collapsed"
                     IsPaneOpen="True"
-                    IsPaneToggleVisible="True"
+                    IsPaneToggleVisible="False"
                     OpenPaneLength="190"
                     PaneDisplayMode="Left">
+                    <ui:NavigationView.Resources>
+                        <Style BasedOn="{StaticResource {x:Type ui:NavigationViewItem}}" TargetType="ui:NavigationViewItem">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPaneOpen, ElementName=RootNavigation}" Value="False">
+                                    <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:NavigationView.Resources>
                     <ui:NavigationView.MenuItems>
+                        <ui:NavigationViewItem Click="TogglePane_Click" Content="Menu">
+                            <ui:NavigationViewItem.Icon>
+                                <ui:SymbolIcon Symbol="LineHorizontal320" />
+                            </ui:NavigationViewItem.Icon>
+                        </ui:NavigationViewItem>
                         <ui:NavigationViewItem Content="{x:Static res:Strings.Nav_Home}" TargetPageType="{x:Type views:HomeView}">
                             <ui:NavigationViewItem.Icon>
                                 <ui:SymbolIcon Symbol="Home24" />

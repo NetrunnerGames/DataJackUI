@@ -235,6 +235,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Switch to Mode (used by Home's mode status row).</summary>
     public void NavigateToMode() => RootNavigation.Navigate(typeof(ModeView));
 
+    private void TogglePane_Click(object sender, RoutedEventArgs e)
+    {
+        RootNavigation.IsPaneOpen = !RootNavigation.IsPaneOpen;
+    }
+
     // "Restart Steam" is an action, not a page: run the command, don't leave it selected.
     private void RestartSteam_Click(object sender, RoutedEventArgs e)
     {

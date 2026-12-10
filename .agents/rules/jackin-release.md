@@ -3,7 +3,15 @@
 - **Scope**: Only applies to `C:\Users\Flynn\Projects\Jack-in` (`NetrunnerGames/Jack-in`). Never touches DataJackUI or IceBreaker.
 - **Trigger**: Do NOT release on every commit. Run only on explicit user request.
 - **Execution Procedure**:
-  1. Write `[+]` / `[-]` lines to `changelog.txt` and bullets to `highlights.txt` in the Jack-in root.
+  1. Write `[+]` / `[-]` lines to `changelog.txt` and bullets to `highlights.txt` in the Jack-in root. When a `[+]` item has detailed sub-points, nest them with `-` and `  -` bullets:
+     ```text
+     [+] Main change
+     - Detail one
+     - Detail two
+       - Sub-detail A
+       - Sub-detail B
+     [+] Another change
+     ```
   2. Update `"version"` in `plugin.json` to `<Version>`.
   3. Package `plugin.zip`:
      ```powershell
