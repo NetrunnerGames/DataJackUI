@@ -215,6 +215,8 @@ public class StoredAuth
     public string? AvatarUrl { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? DiscordId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Provider { get; set; }
 }
 
 /// <summary>Per-source UI metadata, mirroring src/lib/source-meta.ts on the website.</summary>

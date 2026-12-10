@@ -30,6 +30,7 @@ public class AuthService
     public string? Email { get; private set; }
     public string? AvatarUrl { get; private set; }
     public string? DiscordId { get; private set; }
+    public string? Provider { get; private set; }
 
     public UserEntitlement CurrentEntitlement { get; private set; } = new();
 
@@ -74,11 +75,14 @@ public class AuthService
         AvatarUrl = stored.AvatarUrl;
         Email = null;
         DiscordId = stored.DiscordId;
+        Provider = stored.Provider;
 
         // Immediately sync UI with restored cached credentials
         NotifyAuthStateChanged();
 
-        // Token still comfortably valid, or refresh succeeds → keep the session
+        bool isOtp = string.Equals(Provider, "otp", StringComparison.OrdinalIgnoreCase);
+
+        // Token still comfortably valid → verify (with auto-refresh fallback if expired early)
         if (_expiresAt > DateTimeOffset.UtcNow.AddMinutes(2))
         {
             try
@@ -103,10 +107,7 @@ public class AuthService
         }
         try
         {
-            bool looksLikeDiscord = !string.IsNullOrEmpty(DiscordId) ||
-                                    (UserId is { Length: >= 15 } && UserId.All(char.IsDigit)) ||
-                                    (!string.IsNullOrEmpty(_accessToken) && _accessToken.StartsWith("eyJ", StringComparison.Ordinal));
-            if (!looksLikeDiscord)
+            if (!isOtp)
             {
                 await RefreshAsync();
             }
@@ -124,7 +125,7 @@ public class AuthService
         }
         catch (HttpRequestException)
         {
-            // Network connection failure or offline during app startup: preserve session
+            // Network connection failure or transient 5xx during app startup: preserve session
             NotifyAuthStateChanged();
             return true;
         }
@@ -142,6 +143,17 @@ public class AuthService
             NotifyAuthStateChanged();
             return false;
         }
+    }
+
+    private bool IsGoogleSession()
+    {
+        if (string.Equals(Provider, "google", StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(Provider, "discord", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(Provider, "otp", StringComparison.OrdinalIgnoreCase)) return false;
+        return string.IsNullOrEmpty(DiscordId) &&
+               ((_accessToken?.StartsWith("ya29.", StringComparison.Ordinal) ?? false) ||
+                (_refreshToken?.StartsWith("1//", StringComparison.Ordinal) ?? false) ||
+                !(_accessToken?.StartsWith("eyJ", StringComparison.Ordinal) ?? false));
     }
 
     /// <summary>
@@ -173,14 +185,15 @@ public class AuthService
     /// Check server membership and user identity via Cloudflare Auth Worker Edge.
     /// If the numeric ID changed or the user left the required server, logs them out automatically.
     /// </summary>
-    public async Task<bool> VerifyServerMembershipAsync(CancellationToken ct = default)
+    public Task<bool> VerifyServerMembershipAsync(CancellationToken ct = default) =>
+        VerifyServerMembershipAsync(allowRefreshRetry: true, ct);
+
+    private async Task<bool> VerifyServerMembershipAsync(bool allowRefreshRetry, CancellationToken ct)
     {
         if (!IsSignedIn || string.IsNullOrEmpty(_accessToken))
             return false;
 
-        bool isGoogle = string.IsNullOrEmpty(DiscordId) &&
-                        !(UserId is { Length: >= 15 } && UserId.All(char.IsDigit)) &&
-                        !(!string.IsNullOrEmpty(_accessToken) && _accessToken.StartsWith("eyJ", StringComparison.Ordinal));
+        bool isGoogle = IsGoogleSession();
 
         try
         {
@@ -199,8 +212,18 @@ public class AuthService
                 int code = (int)res.StatusCode;
                 if (code >= 500 || code == 429)
                 {
-                    // Transient server/rate-limit error: preserve existing session
                     return true;
+                }
+                if (allowRefreshRetry && !string.IsNullOrEmpty(_refreshToken) && !string.Equals(Provider, "otp", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        await RefreshAsync();
+                        return await VerifyServerMembershipAsync(allowRefreshRetry: false, ct);
+                    }
+                    catch (HttpRequestException) { return true; }
+                    catch (TaskCanceledException) { return true; }
+                    catch { /* definitive refresh failure -> fall through to SignOut */ }
                 }
                 SignOut();
                 return false;
@@ -213,6 +236,19 @@ public class AuthService
             bool valid = root.TryGetProperty("valid", out var validProp) && validProp.GetBoolean();
             if (!valid)
             {
+                string? reason = root.TryGetProperty("reason", out var rProp) && rProp.ValueKind == JsonValueKind.String ? rProp.GetString() : null;
+                bool hardRejection = reason is "not_in_server" or "user_mismatch";
+                if (!hardRejection && allowRefreshRetry && !string.IsNullOrEmpty(_refreshToken) && !string.Equals(Provider, "otp", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        await RefreshAsync();
+                        return await VerifyServerMembershipAsync(allowRefreshRetry: false, ct);
+                    }
+                    catch (HttpRequestException) { return true; }
+                    catch (TaskCanceledException) { return true; }
+                    catch { /* definitive refresh failure -> fall through to SignOut */ }
+                }
                 SignOut();
                 return false;
             }
@@ -232,6 +268,7 @@ public class AuthService
                         UserId = UserId,
                         AvatarUrl = AvatarUrl,
                         DiscordId = DiscordId,
+                        Provider = Provider ?? "discord",
                     });
                 }
             }
@@ -357,6 +394,7 @@ public class AuthService
         Username = uName ?? "Netrunner Operator";
         UserId = uId ?? Guid.NewGuid().ToString("N");
         DiscordId = null;
+        Provider = "otp";
 
         CurrentEntitlement = new UserEntitlement
         {
@@ -375,6 +413,7 @@ public class AuthService
             UserId = UserId,
             AvatarUrl = null,
             DiscordId = null,
+            Provider = "otp",
         });
 
         await RefreshEntitlementsAsync(ct);
@@ -578,6 +617,7 @@ public class AuthService
         Email = userEmail;
         AvatarUrl = userPicture;
         DiscordId = null;
+        Provider = "google";
 
         CurrentEntitlement = new UserEntitlement
         {
@@ -596,6 +636,7 @@ public class AuthService
             UserId = UserId,
             AvatarUrl = AvatarUrl,
             DiscordId = DiscordId,
+            Provider = "google",
         });
 
         NotifyAuthStateChanged();
@@ -852,47 +893,51 @@ public class AuthService
 
     private async Task RefreshAsync()
     {
-        if (string.IsNullOrEmpty(DiscordId) && !string.IsNullOrEmpty(_refreshToken))
-        {
-            try
-            {
-                var googleRefreshReq = new HttpRequestMessage(HttpMethod.Post, $"{AppConfig.AuthWorkerUrl}/api/auth/google/refresh")
-                {
-                    Content = new StringContent(
-                        JsonSerializer.Serialize(new { client_id = GoogleClientId, refresh_token = _refreshToken }),
-                        Encoding.UTF8, "application/json")
-                };
-                var googleRefreshRes = await _http.SendAsync(googleRefreshReq);
-                if (googleRefreshRes.IsSuccessStatusCode)
-                {
-                    string gBody = await googleRefreshRes.Content.ReadAsStringAsync();
-                    using var doc = JsonDocument.Parse(gBody);
-                    var root = doc.RootElement;
-                    if (root.TryGetProperty("access_token", out var atProp))
-                    {
-                        _accessToken = atProp.GetString();
-                        int exp = root.TryGetProperty("expires_in", out var expProp) && expProp.TryGetInt32(out int e) ? e : 3600;
-                        _expiresAt = DateTimeOffset.UtcNow.AddSeconds(exp);
-                        if (root.TryGetProperty("refresh_token", out var rtProp) && !string.IsNullOrEmpty(rtProp.GetString()))
-                            _refreshToken = rtProp.GetString();
+        if (string.Equals(Provider, "otp", StringComparison.OrdinalIgnoreCase))
+            return;
 
-                        SaveStored(new StoredAuth
-                        {
-                            RefreshToken = _refreshToken!,
-                            AccessToken = _accessToken!,
-                            ExpiresAt = _expiresAt,
-                            Username = Username,
-                            UserId = UserId,
-                            AvatarUrl = AvatarUrl,
-                        });
-                        return;
-                    }
-                }
-            }
-            catch
+        if (IsGoogleSession() && !string.IsNullOrEmpty(_refreshToken))
+        {
+            var googleRefreshReq = new HttpRequestMessage(HttpMethod.Post, $"{AppConfig.AuthWorkerUrl}/api/auth/google/refresh")
             {
-                // Fall through to standard refresh or let OAuth flow handle
+                Content = new StringContent(
+                    JsonSerializer.Serialize(new { client_id = GoogleClientId, refresh_token = _refreshToken }),
+                    Encoding.UTF8, "application/json")
+            };
+            var googleRefreshRes = await _http.SendAsync(googleRefreshReq);
+            if (!googleRefreshRes.IsSuccessStatusCode)
+            {
+                int code = (int)googleRefreshRes.StatusCode;
+                if (code >= 500 || code == 429)
+                    throw new HttpRequestException($"Transient Google refresh error: HTTP {code}");
+                throw new AuthException($"Google token refresh failed ({code}).");
             }
+
+            string gBody = await googleRefreshRes.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(gBody);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("access_token", out var atProp) || string.IsNullOrEmpty(atProp.GetString()))
+                throw new AuthException("Google token refresh returned no access token.");
+
+            _accessToken = atProp.GetString();
+            int exp = root.TryGetProperty("expires_in", out var expProp) && expProp.TryGetInt32(out int e) ? e : 3600;
+            _expiresAt = DateTimeOffset.UtcNow.AddSeconds(exp);
+            if (root.TryGetProperty("refresh_token", out var rtProp) && !string.IsNullOrEmpty(rtProp.GetString()))
+                _refreshToken = rtProp.GetString();
+            Provider = "google";
+
+            SaveStored(new StoredAuth
+            {
+                RefreshToken = _refreshToken!,
+                AccessToken = _accessToken!,
+                ExpiresAt = _expiresAt,
+                Username = Username,
+                UserId = UserId,
+                AvatarUrl = AvatarUrl,
+                DiscordId = null,
+                Provider = "google",
+            });
+            return;
         }
 
         var req = new HttpRequestMessage(HttpMethod.Post, $"{AppConfig.AuthWorkerUrl}/auth/v1/token?grant_type=refresh_token")
@@ -906,7 +951,12 @@ public class AuthService
         var res = await _http.SendAsync(req);
         string body = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode)
-            throw new AuthException(string.Format(Resources.Strings.Auth_Err_RefreshFailed, (int)res.StatusCode));
+        {
+            int code = (int)res.StatusCode;
+            if (code >= 500 || code == 429)
+                throw new HttpRequestException($"Transient Discord refresh error: HTTP {code}");
+            throw new AuthException(string.Format(Resources.Strings.Auth_Err_RefreshFailed, code));
+        }
 
         var session = JsonSerializer.Deserialize<AuthSession>(body)
                       ?? throw new AuthException(Resources.Strings.Auth_Err_RefreshEmpty);
@@ -967,6 +1017,7 @@ public class AuthService
             AvatarUrl = meta?.AvatarUrl;
             DiscordId = meta?.ProviderId ?? meta?.Sub ?? (!string.IsNullOrEmpty(session.User.Id) ? session.User.Id : DiscordId);
         }
+        Provider = "discord";
 
         SaveStored(new StoredAuth
         {
@@ -977,6 +1028,7 @@ public class AuthService
             UserId = UserId,
             AvatarUrl = AvatarUrl,
             DiscordId = DiscordId,
+            Provider = "discord",
         });
     }
 
@@ -985,7 +1037,7 @@ public class AuthService
         _accessToken = null;
         _refreshToken = null;
         _expiresAt = default;
-        DisplayName = Username = UserId = Email = AvatarUrl = DiscordId = null;
+        DisplayName = Username = UserId = Email = AvatarUrl = DiscordId = Provider = null;
         try { File.Delete(AuthFile); } catch { /* best effort */ }
     }
 

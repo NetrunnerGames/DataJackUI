@@ -221,9 +221,8 @@ public class PaymentService
                     foreach (var item in arr.EnumerateArray())
                     {
                         string? company = item.TryGetProperty("company_name", out var cn) ? cn.GetString() : null;
-                        string? tier = item.TryGetProperty("tier", out var t) ? t.GetString() : "Junior";
                         if (!string.IsNullOrWhiteSpace(company))
-                            list.Add(new ResellerOption(company, string.IsNullOrWhiteSpace(tier) ? "Junior" : tier));
+                            list.Add(new ResellerOption(company));
                     }
                     return list;
                 }
@@ -235,4 +234,4 @@ public class PaymentService
     }
 }
 
-public sealed record ResellerOption(string CompanyName, string Tier);
+public sealed record ResellerOption(string CompanyName);
