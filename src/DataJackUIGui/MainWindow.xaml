@@ -228,8 +228,8 @@
                                         </Style>
                                     </StackPanel.Style>
                                     <ui:Button
-                                        HorizontalAlignment="Center"
                                         Padding="8"
+                                        HorizontalAlignment="Center"
                                         Appearance="Primary"
                                         Command="{Binding SignInCommand}"
                                         Icon="{ui:SymbolIcon Person24}"
