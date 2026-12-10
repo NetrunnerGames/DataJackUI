@@ -429,6 +429,8 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
     [ObservableProperty] private string? _paymentSuccessMessage;
     [ObservableProperty] private bool _isVerifyingPayment;
 
+    public ObservableCollection<ResellerOption> Resellers { get; } = new();
+
     public void ShowPaymentModal(long appId, string gameTitle, bool isDenuvo, Func<Task> onVerified)
     {
         PaymentAppId = appId;
@@ -443,6 +445,26 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
         IsVerifyingPayment = false;
         _pendingAfterPaymentAction = onVerified;
         IsPaymentRequired = true;
+        _ = RefreshResellersAsync();
+    }
+
+    private async Task RefreshResellersAsync()
+    {
+        var list = await _payment.GetResellersAsync();
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        void Apply()
+        {
+            string current = PaymentReferralCode;
+            Resellers.Clear();
+            foreach (var r in list)
+                Resellers.Add(r);
+            if (!string.IsNullOrWhiteSpace(current))
+                PaymentReferralCode = current;
+        }
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+            dispatcher.Invoke(Apply);
+        else
+            Apply();
     }
 
     [RelayCommand]
@@ -469,10 +491,10 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
             return;
         }
 
-        string referralCode = PaymentReferralCode?.Trim().ToUpperInvariant() ?? "";
+        string referralCode = PaymentReferralCode?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(referralCode))
         {
-            PaymentError = "Please enter a valid Reseller / Affiliate Code.";
+            PaymentError = "Please select your Provider.";
             return;
         }
 
@@ -579,6 +601,7 @@ public partial class DownloadViewModel : PagedListViewModel<AddGameCardVm>
         _ = _hardware.EnsureFreshAsync();
         _ = SteamDelistedHelper.EnsureDelistedListLoadedAsync();
         _ = LoadBrowseSectionsAsync();
+        _ = RefreshResellersAsync();
         Drop = drop;
         _fastFetch = settings.FastFetch;
         InitPageSize(settings.AddPageSize);

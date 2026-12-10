@@ -127,10 +127,10 @@ public class PaymentService
             return (false, "Please enter a valid 12-digit UPI Reference / UTR number.");
         }
 
-        string cleanReferral = referralCode.Trim().ToUpperInvariant();
+        string cleanReferral = referralCode?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(cleanReferral))
         {
-            return (false, "Please enter a valid Reseller / Affiliate Code.");
+            return (false, "Please select your Provider.");
         }
 
         string? discordId = !string.IsNullOrEmpty(_auth.DiscordId) ? _auth.DiscordId : _auth.UserId;
@@ -206,4 +206,33 @@ public class PaymentService
             return (false, $"Network error: {ex.Message}");
         }
     }
+
+    public async Task<IReadOnlyList<ResellerOption>> GetResellersAsync()
+    {
+        try
+        {
+            var res = await _http.GetAsync("https://resellers.netrunnergames.workers.dev/api/resellers");
+            if (res.IsSuccessStatusCode)
+            {
+                using var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync());
+                if (doc.RootElement.TryGetProperty("resellers", out var arr) && arr.ValueKind == JsonValueKind.Array)
+                {
+                    var list = new List<ResellerOption>();
+                    foreach (var item in arr.EnumerateArray())
+                    {
+                        string? company = item.TryGetProperty("company_name", out var cn) ? cn.GetString() : null;
+                        string? tier = item.TryGetProperty("tier", out var t) ? t.GetString() : "Junior";
+                        if (!string.IsNullOrWhiteSpace(company))
+                            list.Add(new ResellerOption(company, string.IsNullOrWhiteSpace(tier) ? "Junior" : tier));
+                    }
+                    return list;
+                }
+            }
+        }
+        catch { }
+
+        return Array.Empty<ResellerOption>();
+    }
 }
+
+public sealed record ResellerOption(string CompanyName, string Tier);
