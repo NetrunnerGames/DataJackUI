@@ -79,20 +79,6 @@
                         </Style>
                     </ui:NavigationView.Resources>
                     <ui:NavigationView.MenuItems>
-                        <ui:NavigationViewItem
-                            Width="40"
-                            HorizontalAlignment="Left"
-                            Click="TogglePane_Click"
-                            ToolTip="Toggle navigation">
-                            <ui:NavigationViewItem.Icon>
-                                <ui:SymbolIcon Symbol="LineHorizontal320" />
-                            </ui:NavigationViewItem.Icon>
-                        </ui:NavigationViewItem>
-                        <Border
-                            Height="1"
-                            Margin="10,4,10,4"
-                            Background="#26FFFFFF"
-                            Visibility="{Binding IsPaneOpen, ElementName=RootNavigation, Converter={StaticResource InverseBoolToVis}}" />
                         <ui:NavigationViewItem Content="{x:Static res:Strings.Nav_Home}" TargetPageType="{x:Type views:HomeView}">
                             <ui:NavigationViewItem.Icon>
                                 <ui:SymbolIcon Symbol="Home24" />
@@ -151,14 +137,41 @@
                                 <ui:SymbolIcon Symbol="ArrowReset24" />
                             </ui:NavigationViewItem.Icon>
                         </ui:NavigationViewItem>
-                        <ui:NavigationViewItem Content="{x:Static res:Strings.Nav_Downloads}" TargetPageType="{x:Type views:DownloadsView}">
+                        <ui:NavigationViewItem Content="Logs" TargetPageType="{x:Type views:DownloadsView}">
                             <ui:NavigationViewItem.Icon>
-                                <ui:SymbolIcon Symbol="ArrowDownload24" />
+                                <ui:SymbolIcon Symbol="WindowDevTools24" />
                             </ui:NavigationViewItem.Icon>
                         </ui:NavigationViewItem>
                         <ui:NavigationViewItem Content="{x:Static res:Strings.Nav_Settings}" TargetPageType="{x:Type views:SettingsView}">
                             <ui:NavigationViewItem.Icon>
                                 <ui:SymbolIcon Symbol="Settings24" />
+                            </ui:NavigationViewItem.Icon>
+                        </ui:NavigationViewItem>
+                        <ui:NavigationViewItem Click="TogglePane_Click">
+                            <ui:NavigationViewItem.Style>
+                                <Style BasedOn="{StaticResource {x:Type ui:NavigationViewItem}}" TargetType="ui:NavigationViewItem">
+                                    <Setter Property="Content" Value="Collapse" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPaneOpen, ElementName=RootNavigation}" Value="False">
+                                            <Setter Property="Content" Value="Expand" />
+                                            <Setter Property="ToolTip" Value="Expand" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:NavigationViewItem.Style>
+                            <ui:NavigationViewItem.Icon>
+                                <ui:SymbolIcon>
+                                    <ui:SymbolIcon.Style>
+                                        <Style TargetType="ui:SymbolIcon">
+                                            <Setter Property="Symbol" Value="PanelLeftContract24" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPaneOpen, ElementName=RootNavigation}" Value="False">
+                                                    <Setter Property="Symbol" Value="PanelLeftExpand24" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:SymbolIcon.Style>
+                                </ui:SymbolIcon>
                             </ui:NavigationViewItem.Icon>
                         </ui:NavigationViewItem>
                     </ui:NavigationView.FooterMenuItems>

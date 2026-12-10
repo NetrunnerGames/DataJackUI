@@ -16,6 +16,11 @@ public static class PluginLog
     {
         try
         {
+            UnifiedLogService.PublishFromPluginLog(msg);
+        }
+        catch { }
+        try
+        {
             lock (_lock)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);

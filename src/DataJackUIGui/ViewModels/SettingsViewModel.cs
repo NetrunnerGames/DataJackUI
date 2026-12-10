@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DataJackUIGui.Services;
+using DataJackUIGui.Services.Downloads;
 using DataJackUIGui.Models;
 using Microsoft.Win32;
 
@@ -24,6 +25,9 @@ public partial class SettingsViewModel : ObservableObject
     private readonly SteamService _steam;
     private readonly UpdateService _updateService;
     private readonly UnlockerService? _unlocker;
+    private readonly SteamAutoCrackService? _sac;
+    private readonly DownloadQueue? _queue;
+    private readonly ManifestJobFactory? _jobs;
 
     [ObservableProperty] private bool _isCheckingForUpdates;
     [ObservableProperty] private bool _isDownloadingUpdate;
@@ -71,6 +75,28 @@ public partial class SettingsViewModel : ObservableObject
     // â”€â”€ Login-required redirect banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     /// <summary>Set by App when navigating here from a protected action. Null = banner hidden.</summary>
     [ObservableProperty] private string? _loginRequiredMessage;
+
+    [RelayCommand]
+    private async Task LaunchSteamAutoCrack()
+    {
+        if (_sac is null) return;
+        if (await _sac.TryLaunchIfReadyAsync())
+        {
+            try
+            {
+                if (_queue is not null && _jobs is not null &&
+                    _queue.FindActive("tool:steamautocrack") is null &&
+                    await _sac.IsUpdateAvailableAsync())
+                {
+                    _queue.Enqueue(_jobs.CreateSteamAutoCrackJob(launchWhenDone: false));
+                }
+            }
+            catch { }
+            return;
+        }
+        if (_queue is not null && _jobs is not null)
+            _queue.Enqueue(_jobs.CreateSteamAutoCrackJob());
+    }
 
     [RelayCommand]
     private void DismissLoginRequired() => LoginRequiredMessage = null;
@@ -236,13 +262,17 @@ public partial class SettingsViewModel : ObservableObject
     public Action? RequestRestartPrompt { get; set; }
 
     public SettingsViewModel(SettingsService settings, AuthService auth, SteamService steam,
-        UpdateService updateService, UnlockerService? unlocker = null)
+        UpdateService updateService, UnlockerService? unlocker = null,
+        SteamAutoCrackService? sac = null, DownloadQueue? queue = null, ManifestJobFactory? jobs = null)
     {
         _settings = settings;
         _auth = auth;
         _steam = steam;
         _updateService = updateService;
         _unlocker = unlocker;
+        _sac = sac;
+        _queue = queue;
+        _jobs = jobs;
         _auth.AuthStateChanged += RefreshAccount;
         RefreshAccount();
         RefreshSteam();

@@ -46,6 +46,7 @@ public partial class App : Application
                 services.AddSingleton<SteamAppInfoCache>();
                 services.AddSingleton<CoverCache>();
                 services.AddSingleton<ToastService>();
+                services.AddSingleton<UnifiedLogService>();
                 services.AddSingleton<SteamDepotInfo>();
                 services.AddSingleton<LuaVault>();
                 services.AddSingleton<Services.AppInfo.LaunchModStore>();

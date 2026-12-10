@@ -710,6 +710,34 @@
                             Foreground="#6b7280"
                             Text="Custom directory for helper executables like DepotDownloader, Steamless, and SteamAutoCrack." />
 
+                        <!--  SteamAutoCrack  -->
+                        <Border Margin="0,14" Style="{StaticResource RowDivider}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock
+                                    FontSize="13"
+                                    FontWeight="Medium"
+                                    Text="SteamAutoCrack" />
+                                <TextBlock
+                                    Margin="0,3,12,0"
+                                    FontSize="11.5"
+                                    Foreground="#6b7280"
+                                    Text="Downloads SteamAutoCrack (and its .NET runtime if needed) and launches its standalone GUI."
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ui:Button
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Command="{Binding LaunchSteamAutoCrackCommand}"
+                                Content="{x:Static res:Strings.Downloads_SteamAutoCrack}"
+                                Cursor="Hand"
+                                Icon="{ui:SymbolIcon Wrench24}" />
+                        </Grid>
+
                         <!--  Cloud Saves Backup Folder  -->
                         <Border Margin="0,14" Style="{StaticResource RowDivider}" />
                         <TextBlock
