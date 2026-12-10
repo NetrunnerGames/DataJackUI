@@ -1413,12 +1413,42 @@
                             FontSize="11.5"
                             FontWeight="Medium"
                             Foreground="#d1d5db"
-                            Text="Reseller / Affiliate Code" />
-                        <ui:TextBox
-                            Margin="0,6,0,10"
-                            MaxLength="32"
-                            PlaceholderText="e.g. SUM1TH"
-                            Text="{Binding PaymentReferralCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            Text="Provider" />
+                        <Grid Margin="0,6,0,10">
+                            <ComboBox
+                                x:Name="ProviderComboBox"
+                                HorizontalAlignment="Stretch"
+                                Cursor="Hand"
+                                DisplayMemberPath="CompanyName"
+                                ForceCursor="True"
+                                ItemsSource="{Binding Resellers}"
+                                SelectedValue="{Binding PaymentReferralCode, Mode=TwoWay}"
+                                SelectedValuePath="CompanyName">
+                                <ComboBox.ItemContainerStyle>
+                                    <Style BasedOn="{StaticResource {x:Type ComboBoxItem}}" TargetType="ComboBoxItem">
+                                        <Setter Property="Cursor" Value="Hand" />
+                                    </Style>
+                                </ComboBox.ItemContainerStyle>
+                            </ComboBox>
+                            <TextBlock
+                                Margin="12,0,34,0"
+                                VerticalAlignment="Center"
+                                FontSize="12.5"
+                                Foreground="#9ca3af"
+                                IsHitTestVisible="False"
+                                Text="Select your Provider">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedItem, ElementName=ProviderComboBox}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
 
                         <TextBlock
                             FontSize="11.5"
