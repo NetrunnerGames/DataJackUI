@@ -255,6 +255,25 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // async void: an exception escaping here goes straight to the dispatcher, so catch it and exit cleanly.
+        try
+        {
+            await StartupAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[App] Startup failed: {ex}");
+            System.Windows.MessageBox.Show(
+                $"DataJackUI could not start.\n\n{ex.Message}",
+                "DataJackUI",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    private async Task StartupAsync()
+    {
         RunStartupCleanup();
         await _host.StartAsync();
 
@@ -515,6 +534,28 @@ public partial class App : Application
         }
     }
 
+    private async Task EnsureSteamWithCefDebuggingAsync()
+    {
+        try
+        {
+            var steam = _host.Services.GetRequiredService<SteamService>();
+            if (steam.EffectivePath is null) return;
+
+            if (!SteamService.IsSteamRunning())
+            {
+                steam.StartSteam();
+                return;
+            }
+
+            var cef = _host.Services.GetRequiredService<SteamCefClient>();
+            if (!await cef.IsCefDebuggingAvailableAsync())
+            {
+                steam.RestartSteam();
+            }
+        }
+        catch { }
+    }
+
     private void StartBackgroundTasks()
     {
         if (Program.SessionTrayLock) _ = RunUpdateFlowAsync();
@@ -522,6 +563,7 @@ public partial class App : Application
         _ = _host.Services.GetRequiredService<AnalyticsService>().TrackAppLaunchAsync();
         _ = _host.Services.GetRequiredService<HardwareAppIdService>().EnsureFreshAsync();
         _ = _host.Services.GetRequiredService<DepotCacheMigrationService>().RunAsync();
+        _ = EnsureSteamWithCefDebuggingAsync();
 
         // Check for updates automatically on every startup, and repeat every 6 hours silently
         _ = System.Threading.Tasks.Task.Run(async () =>
@@ -546,15 +588,25 @@ public partial class App : Application
 
     protected override async void OnExit(ExitEventArgs e)
     {
-        Updates.StopPeriodicChecks();
+        try
+        {
+            Updates.StopPeriodicChecks();
 
-        // If an update was downloaded but not yet applied, stage it for after exit.
-        if (Updates.HasStagedUpdate)
-            Updates.ApplyOnExit();
+            // If an update was downloaded but not yet applied, stage it for after exit.
+            if (Updates.HasStagedUpdate)
+                Updates.ApplyOnExit();
 
-        await _host.StopAsync();
-        _host.Dispose();
-        base.OnExit(e);
+            await _host.StopAsync();
+            _host.Dispose();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[App] Exit failed: {ex}");
+        }
+        finally
+        {
+            base.OnExit(e);
+        }
     }
 
     /// <summary>Relaunch the app (used after a language change). The single-instance mutex is released

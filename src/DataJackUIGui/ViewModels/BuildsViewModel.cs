@@ -350,16 +350,35 @@ public partial class BuildsViewModel : PagedListViewModel<LuaTileViewModel>
 
                 appIds.RemoveWhere(id => _hardware.IsBlacklisted(id));
 
+                // Resolve names for apps missing from both caches concurrently (at most 8 in flight)
+                // instead of one blocking round trip per app.
+                var resolvedNames = new System.Collections.Concurrent.ConcurrentDictionary<long, string>();
+                var uncached = appIds.Where(id => _appList.GetName(id) is null && _appInfo.GetCached(id) is null).ToList();
+                if (uncached.Count > 0)
+                {
+                    using var gate = new System.Threading.SemaphoreSlim(8);
+                    System.Threading.Tasks.Task.WhenAll(uncached.Select(async id =>
+                    {
+                        await gate.WaitAsync().ConfigureAwait(false);
+                        try
+                        {
+                            var info = await _appInfo.ResolveAsync(id).ConfigureAwait(false);
+                            if (info?.Name is { } resolved) resolvedNames[id] = resolved;
+                        }
+                        finally
+                        {
+                            gate.Release();
+                        }
+                    })).GetAwaiter().GetResult();
+                }
+
                 var list = new List<LuaTileViewModel>();
                 foreach (var appId in appIds)
                 {
                     string path = installed.TryGetValue(appId, out var p) ? p : Path.Combine(_steam.DataLuaDir ?? "", $"{appId}.lua");
                     string? name = _appList.GetName(appId) ?? _appInfo.GetCached(appId)?.Name;
-                    if (name is null)
-                    {
-                        var info = _appInfo.ResolveAsync(appId).ConfigureAwait(false).GetAwaiter().GetResult();
-                        name = info?.Name;
-                    }
+                    if (name is null && resolvedNames.TryGetValue(appId, out var resolvedName))
+                        name = resolvedName;
                     var added = File.Exists(path) ? File.GetLastWriteTime(path) : DateTime.MinValue;
                     list.Add(new LuaTileViewModel(appId, path, added,
                         name ?? string.Format(Resources.Strings.Common_AppFallback, appId), name is null));

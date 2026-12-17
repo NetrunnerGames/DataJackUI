@@ -56,15 +56,22 @@ public partial class DropZone : UserControl
         string? link = _dragLink;
         _dragLink = null;
 
-        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        try
         {
-            if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
-            if (Vm is not null) await Vm.HandleDropAsync(paths);
-            return;
-        }
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+                if (Vm is not null) await Vm.HandleDropAsync(paths);
+                return;
+            }
 
-        // A dragged SteamDB / Steam link → install that appid, same as datajackui://install/<id>.
-        if (Vm is not null) await Vm.TryHandleLinkAsync(link ?? LinkTextFrom(e.Data));
+            // A dragged SteamDB / Steam link → install that appid, same as datajackui://install/<id>.
+            if (Vm is not null) await Vm.TryHandleLinkAsync(link ?? LinkTextFrom(e.Data));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[DropZone] Drop failed: {ex}");
+        }
     }
 
     /// <summary>
@@ -109,7 +116,14 @@ public partial class DropZone : UserControl
             Multiselect = true,
             Filter = DataJackUIGui.Resources.Strings.Drop_Picker_Filter,
         };
-        if (dialog.ShowDialog() == true && Vm is not null)
-            await Vm.HandleDropAsync(dialog.FileNames);
+        try
+        {
+            if (dialog.ShowDialog() == true && Vm is not null)
+                await Vm.HandleDropAsync(dialog.FileNames);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[DropZone] Browse failed: {ex}");
+        }
     }
 }
